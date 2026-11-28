@@ -2894,7 +2894,21 @@ app.post("/api/companies/mutate", async (req, res) => {
 
   // Debug log for attendance mutations
   if (table === 'attendance') {
-    console.log(`[Mutate] attendance => id=${item.id}, empId=${item.employeeId}, date=${item.date}, clockIn=${item.clockIn || item.checkIn}, clockOut=${item.clockOut || item.checkOut}`);
+    console.log(`[Mutate] attendance => id=${item.id}, empId=${item.employeeId}, date=${item.date}, clockIn=${item.clockIn || item.checkIn}, clockOut=${item.clockOut || item.checkOut}, isRestDayWork=${item.isRestDayWork}`);
+  }
+
+  // Pre-mutation validation for Rest Day Work Attendance authorization
+  if (table === 'attendance' && item.isRestDayWork && (item.clockIn || item.checkIn) && item.tenantId && item.employeeId) {
+    try {
+      const allEmployees = await getTenantItems(COMPANY_TABLES.employees, item.tenantId);
+      const targetEmp = allEmployees.find(e => e.id === item.employeeId || e.empCode === item.employeeId || (item.empCode && e.empCode === item.empCode));
+      if (targetEmp && targetEmp.allowRestDayWorkAttendance === false) {
+        console.warn(`[Mutate attendance] Blocked punch: ${targetEmp.name} (${item.employeeId}) is restricted from rest-day attendance.`);
+        return res.status(400).json({ error: "Attendance Restricted: Rest-day attendance is not enabled for this employee by administrator." });
+      }
+    } catch (restErr) {
+      console.warn("[Mutate attendance] Error checking rest day authorization:", restErr.message);
+    }
   }
 
   // Pre-mutation validation for leaves & permissions table
