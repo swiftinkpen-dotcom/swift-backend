@@ -2327,6 +2327,56 @@ app.post("/api/leaves/act", async (req, res) => {
 
     await ddb.send(new PutCommand({ TableName: COMPANY_TABLES.leaves, Item: updatedLeaveReq }));
 
+    // Deduct leave balance from employee record upon approval
+    if (updatedLeaveReq.status === "Approved" && leaveReq.status !== "Approved") {
+      const typeStr = String(leaveReq.type || "").toUpperCase();
+      if (!typeStr.includes("LOP") && !typeStr.includes("LOSS") && !typeStr.includes("PERMISSION") && !typeStr.includes("SHORT")) {
+        let leaveKey = "CL";
+        if (typeStr.includes("SICK") || typeStr.includes("SL")) {
+          leaveKey = "SL";
+        } else if (typeStr.includes("EARNED") || typeStr.includes("EL")) {
+          leaveKey = "EL";
+        } else if (typeStr.includes("CASUAL") || typeStr.includes("CL")) {
+          leaveKey = "CL";
+        } else if (typeStr.includes("(") && typeStr.includes(")")) {
+          const match = typeStr.match(/\(([^)]+)\)/);
+          if (match) leaveKey = match[1].trim().toUpperCase();
+        }
+
+        const numDays = parseFloat(String(leaveReq.days || "1").replace(/[^\d.]/g, "")) || 1;
+        const targetEmpId = leaveReq.employeeId;
+
+        if (targetEmpId && numDays > 0) {
+          try {
+            const empRes = await ddb.send(new GetCommand({
+              TableName: COMPANY_TABLES.employees,
+              Key: { tenantId, id: targetEmpId },
+            }));
+            const emp = empRes.Item;
+            if (emp) {
+              const currentBal = emp.leaveBalances?.[leaveKey] ?? (leaveKey === "CL" ? 12 : leaveKey === "SL" ? 8 : 15);
+              const newBal = Math.max(0, currentBal - numDays);
+              const updatedEmp = {
+                ...emp,
+                leaveBalances: {
+                  ...(emp.leaveBalances || {}),
+                  [leaveKey]: newBal,
+                },
+                updatedAt: now,
+              };
+              await ddb.send(new PutCommand({
+                TableName: COMPANY_TABLES.employees,
+                Item: updatedEmp,
+              }));
+              console.log(`[Leave Approval] Deducted ${numDays} ${leaveKey} for ${emp.name} (${targetEmpId}). New balance: ${newBal}`);
+            }
+          } catch (empErr) {
+            console.warn("[Leave Approval] Failed to deduct employee leave balance:", empErr.message);
+          }
+        }
+      }
+    }
+
     // Generate real-time notice for the employee
     await createCompanyNotice(tenantId, {
       title: updatedLeaveReq.status === "Approved" ? "Leave / Permission Request Approved" : updatedLeaveReq.status === "Rejected" ? "Leave / Permission Request Rejected" : "Leave Approval Progressed",
@@ -2932,6 +2982,55 @@ app.post("/api/companies/mutate", async (req, res) => {
 
   try {
     await ddb.send(new PutCommand({ TableName: tableName, Item: item }));
+
+    // If leave record was mutated to 'Approved', deduct leave balance from employee
+    if (table === 'leaves' && item.status === 'Approved' && item.employeeId && item.tenantId) {
+      try {
+        const typeStr = String(item.type || "").toUpperCase();
+        if (!typeStr.includes("LOP") && !typeStr.includes("LOSS") && !typeStr.includes("PERMISSION") && !typeStr.includes("SHORT")) {
+          let leaveKey = "CL";
+          if (typeStr.includes("SICK") || typeStr.includes("SL")) {
+            leaveKey = "SL";
+          } else if (typeStr.includes("EARNED") || typeStr.includes("EL")) {
+            leaveKey = "EL";
+          } else if (typeStr.includes("CASUAL") || typeStr.includes("CL")) {
+            leaveKey = "CL";
+          } else if (typeStr.includes("(") && typeStr.includes(")")) {
+            const match = typeStr.match(/\(([^)]+)\)/);
+            if (match) leaveKey = match[1].trim().toUpperCase();
+          }
+
+          const numDays = parseFloat(String(item.days || "1").replace(/[^\d.]/g, "")) || 1;
+          if (numDays > 0) {
+            const empRes = await ddb.send(new GetCommand({
+              TableName: COMPANY_TABLES.employees,
+              Key: { tenantId: item.tenantId, id: item.employeeId },
+            }));
+            const emp = empRes.Item;
+            if (emp) {
+              const currentBal = emp.leaveBalances?.[leaveKey] ?? (leaveKey === "CL" ? 12 : leaveKey === "SL" ? 8 : 15);
+              const newBal = Math.max(0, currentBal - numDays);
+              const updatedEmp = {
+                ...emp,
+                leaveBalances: {
+                  ...(emp.leaveBalances || {}),
+                  [leaveKey]: newBal,
+                },
+                updatedAt: new Date().toISOString(),
+              };
+              await ddb.send(new PutCommand({
+                TableName: COMPANY_TABLES.employees,
+                Item: updatedEmp,
+              }));
+              console.log(`[Mutate Leave Approved] Deducted ${numDays} ${leaveKey} for ${emp.name} (${item.employeeId}). New balance: ${newBal}`);
+            }
+          }
+        }
+      } catch (empErr) {
+        console.warn("[Mutate Leave Approved] Failed to deduct employee leave balance:", empErr.message);
+      }
+    }
+
     if (table === 'attendance') {
       console.log(`[Mutate] attendance SAVED successfully: ${item.id}`);
     }
