@@ -1,0 +1,399 @@
+[
+  {
+    "id": "wa-1795087276751-o0qh5",
+    "timestamp": "2026-11-19T11:21:16.751Z",
+    "template_id": "44",
+    "recipient_phone": "919361016097",
+    "recipient_name": "Hari Prasath G",
+    "params_json": "[]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "code": "<div class='alert alert-danger'>Invalid or inactive API key.</div>"
+    }
+  },
+  {
+    "id": "wa-1795088050818-lga7g",
+    "timestamp": "2026-11-19T11:34:10.818Z",
+    "template_id": "44",
+    "recipient_phone": "919361016097",
+    "recipient_name": "Hari Prasath G",
+    "params_json": "[]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "code": "<div class='alert alert-danger'>Invalid or inactive API key.</div>"
+    },
+    "error": "Invalid or inactive API key."
+  },
+  {
+    "id": "wa-1795088060837-40vqc",
+    "timestamp": "2026-11-19T11:34:20.837Z",
+    "template_id": "44",
+    "recipient_phone": "919361016097",
+    "recipient_name": "Hari Prasath G",
+    "params_json": "[]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "code": "<div class='alert alert-danger'>Invalid or inactive API key.</div>"
+    },
+    "error": "Invalid or inactive API key."
+  },
+  {
+    "id": "wa-1795088253719-6ixq4",
+    "timestamp": "2026-11-19T11:37:33.719Z",
+    "template_id": "44",
+    "recipient_phone": "919361016097",
+    "recipient_name": "Hari Prasath G",
+    "params_json": "[]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "raw": "\t\n<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\"/>\n<meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>\n<title>Wamosy | Login</title>\n<link rel=\"stylesheet\" href=\"https://wamosy.com/assets/global/plugins/font-awesome/css/font-awesome.min.css\"/>\n<link rel=\"stylesheet\" href=\"https://wamosy.com/assets/global/plugins/bootstrap/css/bootstrap.min.css\"/>\n<link rel=\"stylesheet\" href=\"https://wamosy.com/assets/global/css/components-md.css\"/>\n<link rel=\"stylesheet\" href=\"https://wamosy.com/assets/admin/pages/css/login.css\"/>\n<style>\n.login-logo { text-align:center; margin-bottom:20px; }\n.login-logo i { font-size:48px; color:#25D366; }\n.login-logo h2 { color:#fff; margin-top:8px; font-weight:700; letter-spacing:1px; }\n.g-recaptcha { margin-top:4px; }\n</style>\n</head>\n<body class=\"login\">\n<div class=\"logo\">\n    <div class=\"login-logo\">\n        <i class=\"fa fa-whatsapp\"></i>\n        <h2>Wamosy</h2>\n        \n    </div>\n</div>\n\n<div class=\"content\">\n    <form class=\"login-form\" id=\"login-form\" action=\"javascript:;\">\n        <h3 class=\"form-title\">Admin Login</h3>\n        <div id=\"login-alert\"></div>\n        <div class=\"form-group\">\n            <label class=\"control-label\">Email</label>\n            <input class=\"form-control form-control-solid placeholder-no-fix\" type=\"text\" id=\"login-email\" placeholder=\"Email Address\" autocomplete=\"off\"/>\n        </div>\n        <div class=\"form-group\">\n            <label class=\"control-label\">Password</label>\n            <input class=\"form-control form-control-solid placeholder-no-fix\" type=\"password\" id=\"login-password\" placeholder=\"Password\"/>\n        </div>\n        <div class=\"form-group\">\n            <label class=\"control-label\">Security Check</label>\n            <div class=\"g-recaptcha\" data-sitekey=\"6LchvgctAAAAAHGtKGKHcRgTjxla9Qn7u50w-SC2\"></div>\n        </div>\n        <div class=\"form-actions\">\n            <button type=\"submit\" id=\"login-btn\" class=\"btn green btn-block uppercase\">\n                <i class=\"fa fa-sign-in\"></i> Sign In\n            </button>\n        </div>\n    </form>\n</div>\n\n<script src=\"https://wamosy.com/assets/global/plugins/jquery.min.js\"></script>\n<script src=\"https://wamosy.com/assets/global/plugins/bootstrap/js/bootstrap.min.js\"></script>\n<script src=\"https://wamosy.com/assets/global/scripts/metronic.js\"></script>\n<script src=\"https://www.google.com/recaptcha/api.js\" async defer></script>\n<script>\nvar ajax_path = \"https://wamosy.com/admin-php/\";\nvar site_path = \"https://wamosy.com/admin-php/\";\n\n$(\"#login-form\").submit(function(e){\n    e.preventDefault();\n    var email    = $.trim($(\"#login-email\").val());\n    var password = $.trim($(\"#login-password\").val());\n    var recaptcha = grecaptcha.getResponse();\n\n    if (!email || !password) {\n        $(\"#login-alert\").html(\"<div class='alert alert-danger'>Please enter email and password.</div>\");\n        return;\n    }\n    if (!recaptcha) {\n        $(\"#login-alert\").html(\"<div class='alert alert-danger'>Please complete the security check.</div>\");\n        return;\n    }\n\n    $(\"#login-btn\").attr(\"disabled\", true).html('<i class=\"fa fa-spinner fa-spin\"></i> Signing in...');\n    var formData = JSON.stringify({ email: email, password: password, recaptcha: recaptcha });\n\n    $.ajax({\n        type: \"POST\",\n        url:  ajax_path + \"ajax_redirect.php?page=admin&option=adminSignIn\",\n        data: { data: formData },\n        success: function(res) {\n            var d = (typeof res === \"string\") ? JSON.parse(res) : res;\n            if (d.response == \"success\" || d == 1 || d === true) {\n                window.location.href = site_path + \"dashboard\";\n            } else {\n                $(\"#login-alert\").html(d.code || \"<div class='alert alert-danger'>Invalid login credentials.</div>\");\n                $(\"#login-btn\").attr(\"disabled\", false).html('<i class=\"fa fa-sign-in\"></i> Sign In');\n                grecaptcha.reset();\n            }\n        },\n        error: function() {\n            $(\"#login-alert\").html(\"<div class='alert alert-danger'>Server error. Try again.</div>\");\n            $(\"#login-btn\").attr(\"disabled\", false).html('<i class=\"fa fa-sign-in\"></i> Sign In');\n            grecaptcha.reset();\n        }\n    });\n});\n\n// Allow Enter key from email/password fields\n$(\"#login-email, #login-password\").keypress(function(e){\n    if (e.which == 13) $(\"#login-form\").submit();\n});\n</script>\n</body>\n</html>\n"
+    },
+    "error": null
+  },
+  {
+    "id": "wa-1795089766209-v7t30",
+    "timestamp": "2026-11-19T12:02:46.209Z",
+    "template_id": 44,
+    "recipient_phone": "919361016097",
+    "recipient_name": "Hari Prasath G",
+    "params_json": "[]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "raw": "\t\n<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\"/>\n<meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>\n<title>Wamosy | Login</title>\n<link rel=\"stylesheet\" href=\"https://wamosy.com/assets/global/plugins/font-awesome/css/font-awesome.min.css\"/>\n<link rel=\"stylesheet\" href=\"https://wamosy.com/assets/global/plugins/bootstrap/css/bootstrap.min.css\"/>\n<link rel=\"stylesheet\" href=\"https://wamosy.com/assets/global/css/components-md.css\"/>\n<link rel=\"stylesheet\" href=\"https://wamosy.com/assets/admin/pages/css/login.css\"/>\n<style>\n.login-logo { text-align:center; margin-bottom:20px; }\n.login-logo i { font-size:48px; color:#25D366; }\n.login-logo h2 { color:#fff; margin-top:8px; font-weight:700; letter-spacing:1px; }\n.g-recaptcha { margin-top:4px; }\n</style>\n</head>\n<body class=\"login\">\n<div class=\"logo\">\n    <div class=\"login-logo\">\n        <i class=\"fa fa-whatsapp\"></i>\n        <h2>Wamosy</h2>\n        \n    </div>\n</div>\n\n<div class=\"content\">\n    <form class=\"login-form\" id=\"login-form\" action=\"javascript:;\">\n        <h3 class=\"form-title\">Admin Login</h3>\n        <div id=\"login-alert\"></div>\n        <div class=\"form-group\">\n            <label class=\"control-label\">Email</label>\n            <input class=\"form-control form-control-solid placeholder-no-fix\" type=\"text\" id=\"login-email\" placeholder=\"Email Address\" autocomplete=\"off\"/>\n        </div>\n        <div class=\"form-group\">\n            <label class=\"control-label\">Password</label>\n            <input class=\"form-control form-control-solid placeholder-no-fix\" type=\"password\" id=\"login-password\" placeholder=\"Password\"/>\n        </div>\n        <div class=\"form-group\">\n            <label class=\"control-label\">Security Check</label>\n            <div class=\"g-recaptcha\" data-sitekey=\"6LchvgctAAAAAHGtKGKHcRgTjxla9Qn7u50w-SC2\"></div>\n        </div>\n        <div class=\"form-actions\">\n            <button type=\"submit\" id=\"login-btn\" class=\"btn green btn-block uppercase\">\n                <i class=\"fa fa-sign-in\"></i> Sign In\n            </button>\n        </div>\n    </form>\n</div>\n\n<script src=\"https://wamosy.com/assets/global/plugins/jquery.min.js\"></script>\n<script src=\"https://wamosy.com/assets/global/plugins/bootstrap/js/bootstrap.min.js\"></script>\n<script src=\"https://wamosy.com/assets/global/scripts/metronic.js\"></script>\n<script src=\"https://www.google.com/recaptcha/api.js\" async defer></script>\n<script>\nvar ajax_path = \"https://wamosy.com/admin-php/\";\nvar site_path = \"https://wamosy.com/admin-php/\";\n\n$(\"#login-form\").submit(function(e){\n    e.preventDefault();\n    var email    = $.trim($(\"#login-email\").val());\n    var password = $.trim($(\"#login-password\").val());\n    var recaptcha = grecaptcha.getResponse();\n\n    if (!email || !password) {\n        $(\"#login-alert\").html(\"<div class='alert alert-danger'>Please enter email and password.</div>\");\n        return;\n    }\n    if (!recaptcha) {\n        $(\"#login-alert\").html(\"<div class='alert alert-danger'>Please complete the security check.</div>\");\n        return;\n    }\n\n    $(\"#login-btn\").attr(\"disabled\", true).html('<i class=\"fa fa-spinner fa-spin\"></i> Signing in...');\n    var formData = JSON.stringify({ email: email, password: password, recaptcha: recaptcha });\n\n    $.ajax({\n        type: \"POST\",\n        url:  ajax_path + \"ajax_redirect.php?page=admin&option=adminSignIn\",\n        data: { data: formData },\n        success: function(res) {\n            var d = (typeof res === \"string\") ? JSON.parse(res) : res;\n            if (d.response == \"success\" || d == 1 || d === true) {\n                window.location.href = site_path + \"dashboard\";\n            } else {\n                $(\"#login-alert\").html(d.code || \"<div class='alert alert-danger'>Invalid login credentials.</div>\");\n                $(\"#login-btn\").attr(\"disabled\", false).html('<i class=\"fa fa-sign-in\"></i> Sign In');\n                grecaptcha.reset();\n            }\n        },\n        error: function() {\n            $(\"#login-alert\").html(\"<div class='alert alert-danger'>Server error. Try again.</div>\");\n            $(\"#login-btn\").attr(\"disabled\", false).html('<i class=\"fa fa-sign-in\"></i> Sign In');\n            grecaptcha.reset();\n        }\n    });\n});\n\n// Allow Enter key from email/password fields\n$(\"#login-email, #login-password\").keypress(function(e){\n    if (e.which == 13) $(\"#login-form\").submit();\n});\n</script>\n</body>\n</html>\n"
+    },
+    "error": null
+  },
+  {
+    "id": "wa-1795089783168-fc52q",
+    "timestamp": "2026-11-19T12:03:03.168Z",
+    "template_id": 44,
+    "recipient_phone": "919361016097",
+    "recipient_name": "Hari Prasath G",
+    "params_json": "[]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "raw": "\t\n<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\"/>\n<meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>\n<title>Wamosy | Login</title>\n<link rel=\"stylesheet\" href=\"https://wamosy.com/assets/global/plugins/font-awesome/css/font-awesome.min.css\"/>\n<link rel=\"stylesheet\" href=\"https://wamosy.com/assets/global/plugins/bootstrap/css/bootstrap.min.css\"/>\n<link rel=\"stylesheet\" href=\"https://wamosy.com/assets/global/css/components-md.css\"/>\n<link rel=\"stylesheet\" href=\"https://wamosy.com/assets/admin/pages/css/login.css\"/>\n<style>\n.login-logo { text-align:center; margin-bottom:20px; }\n.login-logo i { font-size:48px; color:#25D366; }\n.login-logo h2 { color:#fff; margin-top:8px; font-weight:700; letter-spacing:1px; }\n.g-recaptcha { margin-top:4px; }\n</style>\n</head>\n<body class=\"login\">\n<div class=\"logo\">\n    <div class=\"login-logo\">\n        <i class=\"fa fa-whatsapp\"></i>\n        <h2>Wamosy</h2>\n        \n    </div>\n</div>\n\n<div class=\"content\">\n    <form class=\"login-form\" id=\"login-form\" action=\"javascript:;\">\n        <h3 class=\"form-title\">Admin Login</h3>\n        <div id=\"login-alert\"></div>\n        <div class=\"form-group\">\n            <label class=\"control-label\">Email</label>\n            <input class=\"form-control form-control-solid placeholder-no-fix\" type=\"text\" id=\"login-email\" placeholder=\"Email Address\" autocomplete=\"off\"/>\n        </div>\n        <div class=\"form-group\">\n            <label class=\"control-label\">Password</label>\n            <input class=\"form-control form-control-solid placeholder-no-fix\" type=\"password\" id=\"login-password\" placeholder=\"Password\"/>\n        </div>\n        <div class=\"form-group\">\n            <label class=\"control-label\">Security Check</label>\n            <div class=\"g-recaptcha\" data-sitekey=\"6LchvgctAAAAAHGtKGKHcRgTjxla9Qn7u50w-SC2\"></div>\n        </div>\n        <div class=\"form-actions\">\n            <button type=\"submit\" id=\"login-btn\" class=\"btn green btn-block uppercase\">\n                <i class=\"fa fa-sign-in\"></i> Sign In\n            </button>\n        </div>\n    </form>\n</div>\n\n<script src=\"https://wamosy.com/assets/global/plugins/jquery.min.js\"></script>\n<script src=\"https://wamosy.com/assets/global/plugins/bootstrap/js/bootstrap.min.js\"></script>\n<script src=\"https://wamosy.com/assets/global/scripts/metronic.js\"></script>\n<script src=\"https://www.google.com/recaptcha/api.js\" async defer></script>\n<script>\nvar ajax_path = \"https://wamosy.com/admin-php/\";\nvar site_path = \"https://wamosy.com/admin-php/\";\n\n$(\"#login-form\").submit(function(e){\n    e.preventDefault();\n    var email    = $.trim($(\"#login-email\").val());\n    var password = $.trim($(\"#login-password\").val());\n    var recaptcha = grecaptcha.getResponse();\n\n    if (!email || !password) {\n        $(\"#login-alert\").html(\"<div class='alert alert-danger'>Please enter email and password.</div>\");\n        return;\n    }\n    if (!recaptcha) {\n        $(\"#login-alert\").html(\"<div class='alert alert-danger'>Please complete the security check.</div>\");\n        return;\n    }\n\n    $(\"#login-btn\").attr(\"disabled\", true).html('<i class=\"fa fa-spinner fa-spin\"></i> Signing in...');\n    var formData = JSON.stringify({ email: email, password: password, recaptcha: recaptcha });\n\n    $.ajax({\n        type: \"POST\",\n        url:  ajax_path + \"ajax_redirect.php?page=admin&option=adminSignIn\",\n        data: { data: formData },\n        success: function(res) {\n            var d = (typeof res === \"string\") ? JSON.parse(res) : res;\n            if (d.response == \"success\" || d == 1 || d === true) {\n                window.location.href = site_path + \"dashboard\";\n            } else {\n                $(\"#login-alert\").html(d.code || \"<div class='alert alert-danger'>Invalid login credentials.</div>\");\n                $(\"#login-btn\").attr(\"disabled\", false).html('<i class=\"fa fa-sign-in\"></i> Sign In');\n                grecaptcha.reset();\n            }\n        },\n        error: function() {\n            $(\"#login-alert\").html(\"<div class='alert alert-danger'>Server error. Try again.</div>\");\n            $(\"#login-btn\").attr(\"disabled\", false).html('<i class=\"fa fa-sign-in\"></i> Sign In');\n            grecaptcha.reset();\n        }\n    });\n});\n\n// Allow Enter key from email/password fields\n$(\"#login-email, #login-password\").keypress(function(e){\n    if (e.which == 13) $(\"#login-form\").submit();\n});\n</script>\n</body>\n</html>\n"
+    },
+    "error": null
+  },
+  {
+    "id": "wa-1795092334374-eblf0",
+    "timestamp": "2026-11-19T12:45:34.374Z",
+    "endpoint": "https://wamosy.com/api/sent-message",
+    "template_id": 44,
+    "recipient_phone": "919361016097",
+    "recipient_name": "Hari Prasath G",
+    "params_json": "[]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "code": "<div class='alert alert-danger'>Invalid or inactive API key.</div>"
+    },
+    "error": "Invalid or inactive API key."
+  },
+  {
+    "id": "wa-1795092835066-vsyti",
+    "timestamp": "2026-11-19T12:53:55.066Z",
+    "endpoint": "https://wamosy.com/admin-php/188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1/sent-message",
+    "template_id": 44,
+    "recipient_phone": "919361016097",
+    "recipient_name": "Hari Prasath G",
+    "params_json": "[]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "raw": "\t\n<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\"/>\n<meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>\n<title>Wamosy | Login</title>\n<link rel=\"stylesheet\" href=\"https://wamosy.com/assets/global/plugins/font-awesome/css/font-awesome.min.css\"/>\n<link rel=\"stylesheet\" href=\"https://wamosy.com/assets/global/plugins/bootstrap/css/bootstrap.min.css\"/>\n<link rel=\"stylesheet\" href=\"https://wamosy.com/assets/global/css/components-md.css\"/>\n<link rel=\"stylesheet\" href=\"https://wamosy.com/assets/admin/pages/css/login.css\"/>\n<style>\n.login-logo { text-align:center; margin-bottom:20px; }\n.login-logo i { font-size:48px; color:#25D366; }\n.login-logo h2 { color:#fff; margin-top:8px; font-weight:700; letter-spacing:1px; }\n.g-recaptcha { margin-top:4px; }\n</style>\n</head>\n<body class=\"login\">\n<div class=\"logo\">\n    <div class=\"login-logo\">\n        <i class=\"fa fa-whatsapp\"></i>\n        <h2>Wamosy</h2>\n        \n    </div>\n</div>\n\n<div class=\"content\">\n    <form class=\"login-form\" id=\"login-form\" action=\"javascript:;\">\n        <h3 class=\"form-title\">Admin Login</h3>\n        <div id=\"login-alert\"></div>\n        <div class=\"form-group\">\n            <label class=\"control-label\">Email</label>\n            <input class=\"form-control form-control-solid placeholder-no-fix\" type=\"text\" id=\"login-email\" placeholder=\"Email Address\" autocomplete=\"off\"/>\n        </div>\n        <div class=\"form-group\">\n            <label class=\"control-label\">Password</label>\n            <input class=\"form-control form-control-solid placeholder-no-fix\" type=\"password\" id=\"login-password\" placeholder=\"Password\"/>\n        </div>\n        <div class=\"form-group\">\n            <label class=\"control-label\">Security Check</label>\n            <div class=\"g-recaptcha\" data-sitekey=\"6LchvgctAAAAAHGtKGKHcRgTjxla9Qn7u50w-SC2\"></div>\n        </div>\n        <div class=\"form-actions\">\n            <button type=\"submit\" id=\"login-btn\" class=\"btn green btn-block uppercase\">\n                <i class=\"fa fa-sign-in\"></i> Sign In\n            </button>\n        </div>\n    </form>\n</div>\n\n<script src=\"https://wamosy.com/assets/global/plugins/jquery.min.js\"></script>\n<script src=\"https://wamosy.com/assets/global/plugins/bootstrap/js/bootstrap.min.js\"></script>\n<script src=\"https://wamosy.com/assets/global/scripts/metronic.js\"></script>\n<script src=\"https://www.google.com/recaptcha/api.js\" async defer></script>\n<script>\nvar ajax_path = \"https://wamosy.com/admin-php/\";\nvar site_path = \"https://wamosy.com/admin-php/\";\n\n$(\"#login-form\").submit(function(e){\n    e.preventDefault();\n    var email    = $.trim($(\"#login-email\").val());\n    var password = $.trim($(\"#login-password\").val());\n    var recaptcha = grecaptcha.getResponse();\n\n    if (!email || !password) {\n        $(\"#login-alert\").html(\"<div class='alert alert-danger'>Please enter email and password.</div>\");\n        return;\n    }\n    if (!recaptcha) {\n        $(\"#login-alert\").html(\"<div class='alert alert-danger'>Please complete the security check.</div>\");\n        return;\n    }\n\n    $(\"#login-btn\").attr(\"disabled\", true).html('<i class=\"fa fa-spinner fa-spin\"></i> Signing in...');\n    var formData = JSON.stringify({ email: email, password: password, recaptcha: recaptcha });\n\n    $.ajax({\n        type: \"POST\",\n        url:  ajax_path + \"ajax_redirect.php?page=admin&option=adminSignIn\",\n        data: { data: formData },\n        success: function(res) {\n            var d = (typeof res === \"string\") ? JSON.parse(res) : res;\n            if (d.response == \"success\" || d == 1 || d === true) {\n                window.location.href = site_path + \"dashboard\";\n            } else {\n                $(\"#login-alert\").html(d.code || \"<div class='alert alert-danger'>Invalid login credentials.</div>\");\n                $(\"#login-btn\").attr(\"disabled\", false).html('<i class=\"fa fa-sign-in\"></i> Sign In');\n                grecaptcha.reset();\n            }\n        },\n        error: function() {\n            $(\"#login-alert\").html(\"<div class='alert alert-danger'>Server error. Try again.</div>\");\n            $(\"#login-btn\").attr(\"disabled\", false).html('<i class=\"fa fa-sign-in\"></i> Sign In');\n            grecaptcha.reset();\n        }\n    });\n});\n\n// Allow Enter key from email/password fields\n$(\"#login-email, #login-password\").keypress(function(e){\n    if (e.which == 13) $(\"#login-form\").submit();\n});\n</script>\n</body>\n</html>\n"
+    },
+    "error": "Gateway endpoint redirected to login page. Please verify API Key in backend/.env."
+  },
+  {
+    "id": "wa-1795103733480-29o0g",
+    "timestamp": "2026-11-19T15:55:33.480Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 44,
+    "recipient_phone": "919361016097",
+    "recipient_name": "Hari Prasath G",
+    "params_json": "[]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 279,
+      "status": "failed",
+      "message": "Send failed: (#132001) Template name does not exist in the translation (code: 132001)",
+      "error": "(#132001) Template name does not exist in the translation",
+      "error_code": "132001"
+    },
+    "error": "Send failed: (#132001) Template name does not exist in the translation (code: 132001): (#132001) Template name does not exist in the translation (Code: 132001)"
+  },
+  {
+    "id": "wa-1795105885933-hnvva",
+    "timestamp": "2026-11-19T16:31:25.933Z",
+    "endpoint": "https://wamosy.com/a5/sent-message",
+    "template_id": 45,
+    "recipient_phone": "919790878838",
+    "recipient_name": "Customer Name",
+    "params_json": "[]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "success",
+      "message_id": 282,
+      "status": "sent",
+      "message": "Message sent successfully",
+      "error": null,
+      "error_code": null
+    },
+    "error": null
+  },
+  {
+    "id": "wa-1795106266148-2lzqy",
+    "timestamp": "2026-11-19T16:37:46.148Z",
+    "endpoint": "https://wamosy.com/a5/sent-message",
+    "template_id": 45,
+    "recipient_phone": "919361016097",
+    "recipient_name": "Hari Prasath G",
+    "params_json": "[]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "success",
+      "message_id": 283,
+      "status": "sent",
+      "message": "Message sent successfully",
+      "error": null,
+      "error_code": null
+    },
+    "error": null
+  },
+  {
+    "id": "wa-1795193759998-nzci5",
+    "timestamp": "2026-11-20T16:55:59.998Z",
+    "endpoint": "https://wamosy.com/a5/sent-message",
+    "template_id": 45,
+    "recipient_phone": "919361016097",
+    "recipient_name": "Hari Prasath G",
+    "params_json": "[]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "success",
+      "message_id": 286,
+      "status": "sent",
+      "message": "Message sent successfully",
+      "error": null,
+      "error_code": null
+    },
+    "error": null
+  },
+  {
+    "id": "wa-1795193845934-hftvc",
+    "timestamp": "2026-11-20T16:57:25.934Z",
+    "endpoint": "https://wamosy.com/a5/sent-message",
+    "template_id": 45,
+    "recipient_phone": "919788002405",
+    "recipient_name": "Hari Prasath G",
+    "params_json": "[]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "success",
+      "message_id": 287,
+      "status": "sent",
+      "message": "Message sent successfully",
+      "error": null,
+      "error_code": null
+    },
+    "error": null
+  },
+  {
+    "id": "wa-1795193867998-xjpvl",
+    "timestamp": "2026-11-20T16:57:47.998Z",
+    "endpoint": "https://wamosy.com/a5/sent-message",
+    "template_id": 45,
+    "recipient_phone": "919788002405",
+    "recipient_name": "Hari Prasath G",
+    "params_json": "[]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "success",
+      "message_id": 288,
+      "status": "sent",
+      "message": "Message sent successfully",
+      "error": null,
+      "error_code": null
+    },
+    "error": null
+  },
+  {
+    "id": "wa-1795194212192-wb9r4",
+    "timestamp": "2026-11-20T17:03:32.192Z",
+    "endpoint": "https://wamosy.com/a5/sent-message",
+    "template_id": 45,
+    "recipient_phone": "919790878838",
+    "recipient_name": "Hari Prasath G",
+    "params_json": "[]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "success",
+      "message_id": 289,
+      "status": "sent",
+      "message": "Message sent successfully",
+      "error": null,
+      "error_code": null
+    },
+    "error": null
+  },
+  {
+    "id": "wa-1795243098806-4h9p4",
+    "timestamp": "2026-11-21T06:38:18.806Z",
+    "endpoint": "https://wamosy.com/a5/sent-message",
+    "template_id": 45,
+    "recipient_phone": "919361016097",
+    "recipient_name": "Hari Prasath G",
+    "params_json": "[]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "success",
+      "message_id": 298,
+      "status": "sent",
+      "message": "Message sent successfully",
+      "error": null,
+      "error_code": null
+    },
+    "error": null
+  },
+  {
+    "id": "wa-1795274857104-vu6si",
+    "timestamp": "2026-11-21T15:27:37.104Z",
+    "endpoint": "https://wamosy.com/a5/sent-message",
+    "template_id": 45,
+    "recipient_phone": "919442616297",
+    "recipient_name": "Jawahar Kumar",
+    "params_json": "[]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "success",
+      "message_id": 299,
+      "status": "sent",
+      "message": "Message sent successfully",
+      "error": null,
+      "error_code": null
+    },
+    "error": null
+  },
+  {
+    "id": "wa-1795274887828-g2qcn",
+    "timestamp": "2026-11-21T15:28:07.828Z",
+    "endpoint": "https://wamosy.com/a5/sent-message",
+    "template_id": 45,
+    "recipient_phone": "919361016097",
+    "recipient_name": "Hari Prasath G",
+    "params_json": "[]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "success",
+      "message_id": 300,
+      "status": "sent",
+      "message": "Message sent successfully",
+      "error": null,
+      "error_code": null
+    },
+    "error": null
+  },
+  {
+    "id": "wa-1795274904791-hfqcc",
+    "timestamp": "2026-11-21T15:28:24.791Z",
+    "endpoint": "https://wamosy.com/a5/sent-message",
+    "template_id": 45,
+    "recipient_phone": "918122084966",
+    "recipient_name": "Manoj",
+    "params_json": "[]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "success",
+      "message_id": 301,
+      "status": "sent",
+      "message": "Message sent successfully",
+      "error": null,
+      "error_code": null
+    },
+    "error": null
+  },
+  {
+    "id": "wa-1795534530735-a0ewz",
+    "timestamp": "2026-11-24T15:35:30.735Z",
+    "endpoint": "https://wamosy.com/a5/sent-message",
+    "template_id": 45,
+    "recipient_phone": "919361016097",
+    "recipient_name": "Hari Prasath G",
+    "params_json": "[]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "success",
+      "message_id": 305,
+      "status": "sent",
+      "message": "Message sent successfully",
+      "error": null,
+      "error_code": null
+    },
+    "error": null
+  },
+  {
+    "id": "wa-1795535658998-h0uze",
+    "timestamp": "2026-11-24T15:54:18.998Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": "attendance_report",
+    "recipient_phone": "919361016097",
+    "recipient_name": "Hari Prasath G",
+    "params_json": "[\"Customer Name\",\"19-Nov-2026\",\"Present\",\"09:00 AM\",\"06:15 PM\",\"9.2\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 0,
+      "status": null,
+      "message": "Template not found",
+      "error": null,
+      "error_code": null
+    },
+    "error": "Template not found"
+  },
+  {
+    "id": "wa-1795535672232-hu8k8",
+    "timestamp": "2026-11-24T15:54:32.232Z",
+    "endpoint": "https://wamosy.com/a5/sent-message",
+    "template_id": 45,
+    "recipient_phone": "919361016097",
+    "recipient_name": "Hari Prasath G",
+    "params_json": "[]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "success",
+      "message_id": 306,
+      "status": "sent",
+      "message": "Message sent successfully",
+      "error": null,
+      "error_code": null
+    },
+    "error": null
+  }
+]

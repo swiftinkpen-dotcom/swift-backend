@@ -1,0 +1,410 @@
+const express = require("express");
+const router = express.Router();
+const fs = require("fs");
+const path = require("path");
+
+// Storage for sent logs
+const LOGS_FILE = path.join(__dirname, "../data/whatsapp-logs.json");
+
+// Ensure data folder exists
+const dataDir = path.join(__dirname, "../data");
+if (!fs.existsSync(dataDir)) {
+  try {
+    fs.mkdirSync(dataDir, { recursive: true });
+  } catch (e) {}
+}
+
+function loadLogs() {
+  try {
+    if (fs.existsSync(LOGS_FILE)) {
+      return JSON.parse(fs.readFileSync(LOGS_FILE, "utf8"));
+    }
+  } catch (err) {
+    console.error("Error loading WhatsApp logs:", err.message);
+  }
+  return [];
+}
+
+function saveLogs(logs) {
+  try {
+    // Keep most recent 200 logs
+    const trimmed = logs.slice(-200);
+    fs.writeFileSync(LOGS_FILE, JSON.stringify(trimmed, null, 2), "utf8");
+  } catch (err) {
+    console.error("Error saving WhatsApp logs:", err.message);
+  }
+}
+
+/**
+ * In-code Registry of Meta-Approved WhatsApp Templates (via Wamosy Intermediate)
+ */
+const WHATSAPP_TEMPLATES = [
+  {
+    template_id: "45",
+    name: "testing",
+    title: "Testing Template",
+    category: "Utility",
+    language: "English (US)",
+    meta_status: "Approved",
+    body: "hi how are u..?",
+    params_json: "[]",
+    params_count: 0,
+    sample_params: [],
+    description: "Active test message template for verification."
+  },
+  {
+    template_id: "44",
+    name: "atte",
+    title: "Previous Test Template",
+    category: "Utility",
+    language: "English (US)",
+    meta_status: "Approved",
+    body: "this is test",
+    params_json: "[]",
+    params_count: 0,
+    sample_params: [],
+    description: "Previous test message template."
+  },
+  {
+    template_id: "attendance_report",
+    name: "attendance_daily_summary",
+    title: "Daily Attendance Report",
+    category: "Utility",
+    language: "English (US)",
+    meta_status: "Planned / In Review",
+    body: "Hi {{1}}, your attendance for {{2}} is marked as {{3}}. Punch In: {{4}}, Punch Out: {{5}}. Total Duration: {{6}} hrs.",
+    params_json: "[\"Customer Name\",\"19-Nov-2026\",\"Present\",\"09:00 AM\",\"06:15 PM\",\"9.2\"]",
+    params_count: 6,
+    sample_params: ["Customer Name", "19-Nov-2026", "Present", "09:00 AM", "06:15 PM", "9.2"],
+    description: "Sends daily attendance punch times and presence status directly to employee WhatsApp."
+  },
+  {
+    template_id: "leave_status",
+    name: "leave_request_update",
+    title: "Leave Status Update",
+    category: "Utility",
+    language: "English (US)",
+    meta_status: "Planned / In Review",
+    body: "Hello {{1}}, your leave application for {{2}} to {{3}} has been {{4}} by {{5}}.",
+    params_json: "[\"Customer Name\",\"20-Nov-2026\",\"21-Nov-2026\",\"Approved\",\"HR Manager\"]",
+    params_count: 5,
+    sample_params: ["Customer Name", "20-Nov-2026", "21-Nov-2026", "Approved", "HR Manager"],
+    description: "Instant notification when an employee's leave or permission request is acted upon."
+  },
+  {
+    template_id: "monthly_salary_alert",
+    name: "salary_payslip_issued",
+    title: "Monthly Salary Slip Alert",
+    category: "Utility",
+    language: "English (US)",
+    meta_status: "Planned / In Review",
+    body: "Hi {{1}}, your salary payslip for {{2}} is ready. Net Salary: ₹{{3}}. Paid Days: {{4}}. Login to SwiftHR to view details.",
+    params_json: "[\"Customer Name\",\"October 2026\",\"45,000\",\"26\"]",
+    params_count: 4,
+    sample_params: ["Customer Name", "October 2026", "45,000", "26"],
+    description: "Notifies employees when monthly payroll has been finalized and payslip is issued."
+  }
+];
+
+/**
+ * Normalizes phone numbers to standard format (with country code e.g. 91XXXXXXXXXX)
+ */
+function cleanPhone(raw) {
+  if (!raw) return "";
+  let digits = String(raw).replace(/\D/g, "");
+  // If 10 digits (standard Indian mobile), prepend 91
+  if (digits.length === 10) {
+    digits = "91" + digits;
+  }
+  return digits;
+}
+
+/**
+ * Automatically extracts the API key from the single WHATSAPP_API_URL if present
+ * E.g. https://wamosy.com/admin-php/a188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1/sent-message
+ */
+function extractApiKey(url) {
+  if (!url) return "";
+  const match = url.match(/(?:\/a|\/)([a-zA-Z0-9_-]{10,})\/sent-message/i);
+  if (match) return match[1];
+  const queryMatch = url.match(/[?&]api_key=([^&]+)/i);
+  if (queryMatch) return queryMatch[1];
+  return "";
+}
+
+/**
+ * Common WhatsApp Dispatcher Function
+ * Reusable from other backend modules (attendance notifications, leave actions, etc.)
+ */
+async function sendWhatsAppMessage({ templateId, recipientPhone, recipientName, params, apiKey }) {
+  const configuredUrl = (process.env.WHATSAPP_API_URL || "https://wamosy.com/admin-php/aYOUR_API_KEY/sent-message").trim();
+  const effectiveApiKey = (apiKey || process.env.WHATSAPP_API_KEY || extractApiKey(configuredUrl) || "").trim();
+  const normalizedPhone = cleanPhone(recipientPhone);
+
+  if (!normalizedPhone) {
+    throw new Error("Recipient phone number is missing or invalid");
+  }
+
+  // Format params_json
+  let paramsJsonStr = "[]";
+  if (typeof params === "string") {
+    paramsJsonStr = params;
+  } else if (Array.isArray(params)) {
+    paramsJsonStr = JSON.stringify(params);
+  }
+
+  // template_id as integer if numeric per specification
+  const numericTemplateId = !isNaN(Number(templateId)) ? Number(templateId) : templateId;
+
+  const payload = {
+    template_id: numericTemplateId,
+    recipient_phone: String(normalizedPhone),
+    recipient_name: recipientName ? String(recipientName) : "Customer Name",
+    params_json: paramsJsonStr,
+  };
+
+  if (effectiveApiKey) {
+    payload.api_key = effectiveApiKey;
+    payload.apikey = effectiveApiKey;
+    payload.key = effectiveApiKey;
+  }
+
+  const headers = {
+    "Content-Type": "application/json",
+    "Accept": "application/json, text/plain, */*",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+  };
+
+  if (effectiveApiKey) {
+    headers["api-key"] = effectiveApiKey;
+    headers["apikey"] = effectiveApiKey;
+    headers["x-api-key"] = effectiveApiKey;
+    headers["Authorization"] = `Bearer ${effectiveApiKey}`;
+  }
+
+  // Build candidate endpoints to gracefully handle provider URL rewriting
+  const candidateUrls = [];
+  if (configuredUrl.includes("YOUR_API_KEY") && effectiveApiKey) {
+    candidateUrls.push(configuredUrl.replace("YOUR_API_KEY", effectiveApiKey));
+  } else {
+    candidateUrls.push(configuredUrl);
+  }
+
+  if (effectiveApiKey) {
+    const slug = effectiveApiKey.startsWith("a") ? effectiveApiKey : `a${effectiveApiKey}`;
+    candidateUrls.push(`https://wamosy.com/${slug}/sent-message`);
+    candidateUrls.push(`https://wamosy.com/api/sent-message`);
+    candidateUrls.push(`https://wamosy.com/api/sent-message?api_key=${encodeURIComponent(effectiveApiKey)}`);
+    candidateUrls.push(`https://wamosy.com/a5/sent-message`);
+    candidateUrls.push(`https://wamosy.com/a5/sent-message?api_key=${encodeURIComponent(effectiveApiKey)}`);
+    candidateUrls.push(`https://wamosy.com/admin-php/${slug}/sent-message`);
+  }
+
+  const uniqueUrls = Array.from(new Set(candidateUrls.map((u) => u.trim())));
+
+  let finalResponse = null;
+  let finalResponseData = null;
+  let finalTargetUrl = uniqueUrls[0];
+  let bestApiResponse = null;
+  let lastAttempt = null;
+
+  for (const url of uniqueUrls) {
+    console.log(`[WhatsApp API] Dispatching attempt to ${url}:`, JSON.stringify(payload));
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(payload),
+      });
+
+      const text = await res.text();
+      let data;
+      let isJson = true;
+      try {
+        data = JSON.parse(text);
+      } catch (e) {
+        data = { raw: text };
+        isJson = false;
+      }
+
+      lastAttempt = { url, res, data, isJson };
+
+      // Prefer genuine JSON responses from the provider over HTML redirects
+      if (isJson && data && typeof data === "object") {
+        bestApiResponse = { url, res, data };
+        if (data.response === "success" || data.status === "sent") {
+          break; // Stop immediately on success!
+        }
+      }
+    } catch (err) {
+      console.warn(`[WhatsApp API] Error reaching ${url}:`, err.message);
+    }
+  }
+
+  // Always use the genuine JSON response if one was returned
+  const chosen = bestApiResponse || lastAttempt;
+  if (chosen) {
+    finalResponse = chosen.res;
+    finalResponseData = chosen.data;
+    finalTargetUrl = chosen.url;
+  }
+
+  const isHtml =
+    finalResponseData &&
+    typeof finalResponseData.raw === "string" &&
+    finalResponseData.raw.includes("<html");
+
+  const isError =
+    isHtml ||
+    !finalResponse ||
+    !finalResponse.ok ||
+    (finalResponseData && (
+      finalResponseData.response === "error" ||
+      finalResponseData.status === "failed" ||
+      finalResponseData.success === false ||
+      (typeof finalResponseData.code === "string" && finalResponseData.code.includes("alert-danger"))
+    ));
+
+  let cleanErrMsg = "WhatsApp message delivery failed";
+  if (isHtml) {
+    cleanErrMsg = "Gateway endpoint redirected to login page. Please verify API Key in backend/.env.";
+  } else if (finalResponseData) {
+    if (finalResponseData.message && finalResponseData.error) {
+      cleanErrMsg = `${finalResponseData.message}: ${finalResponseData.error}`;
+    } else if (finalResponseData.message) {
+      cleanErrMsg = finalResponseData.message;
+    } else if (finalResponseData.error) {
+      cleanErrMsg = finalResponseData.error;
+    } else if (typeof finalResponseData.code === "string") {
+      cleanErrMsg = finalResponseData.code.replace(/<[^>]*>/g, "").trim() || "Invalid or inactive API key";
+    }
+    if (finalResponseData.error_code) {
+      cleanErrMsg += ` (Code: ${finalResponseData.error_code})`;
+    }
+  }
+
+  const logEntry = {
+    id: `wa-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    timestamp: new Date().toISOString(),
+    endpoint: finalTargetUrl,
+    template_id: payload.template_id,
+    recipient_phone: payload.recipient_phone,
+    recipient_name: payload.recipient_name,
+    params_json: payload.params_json,
+    status: isError ? "failed" : "sent",
+    httpStatus: finalResponse ? finalResponse.status : 500,
+    response: finalResponseData,
+    error: isError ? cleanErrMsg : null,
+  };
+
+  const currentLogs = loadLogs();
+  currentLogs.push(logEntry);
+  saveLogs(currentLogs);
+
+  if (isError) {
+    return {
+      success: false,
+      error: cleanErrMsg,
+      data: finalResponseData,
+      log: logEntry,
+    };
+  }
+
+  return {
+    success: true,
+    data: finalResponseData,
+    log: logEntry,
+  };
+}
+
+/**
+ * GET /api/whatsapp/templates
+ * Returns the meta-approved templates list with in-code bodies & specs
+ */
+router.get("/templates", (req, res) => {
+  res.json({
+    success: true,
+    templates: WHATSAPP_TEMPLATES,
+    default_test_payload: {
+      template_id: "45",
+      recipient_phone: "91XXXXXXXXXX",
+      recipient_name: "Customer Name",
+      params_json: "[]",
+      body_preview: "hi how are u..?",
+    },
+  });
+});
+
+/**
+ * GET /api/whatsapp/config
+ * Returns current API configuration status
+ */
+router.get("/config", (req, res) => {
+  const isConfigured = Boolean(process.env.WHATSAPP_API_URL || process.env.WHATSAPP_API_KEY);
+  res.json({
+    success: true,
+    isConfigured,
+  });
+});
+
+/**
+ * GET /api/whatsapp/logs
+ * Returns history of dispatched messages
+ */
+router.get("/logs", (req, res) => {
+  const logs = loadLogs().reverse();
+  res.json({ success: true, logs });
+});
+
+/**
+ * POST /api/whatsapp/send
+ * Dispatches a WhatsApp message via the configured Wamosy endpoint
+ */
+router.post("/send", async (req, res) => {
+  try {
+    const { template_id, recipient_phone, recipient_name, params_json } = req.body;
+
+    if (!template_id) {
+      return res.status(400).json({ error: "template_id is required (e.g. '44')" });
+    }
+    if (!recipient_phone) {
+      return res.status(400).json({ error: "recipient_phone is required" });
+    }
+
+    const result = await sendWhatsAppMessage({
+      templateId: template_id,
+      recipientPhone: recipient_phone,
+      recipientName: recipient_name,
+      params: params_json,
+      apiKey: req.body.api_key,
+    });
+
+    if (!result.success) {
+      return res.status(400).json({
+        success: false,
+        error: result.error,
+        message: result.error,
+        result: result.data,
+        log: result.log,
+      });
+    }
+
+    res.json({
+      success: true,
+      message: "WhatsApp message dispatched successfully",
+      result: result.data,
+      log: result.log,
+    });
+  } catch (error) {
+    console.error("[WhatsApp Send Error]:", error.message);
+    res.status(500).json({
+      success: false,
+      error: error.message,
+    });
+  }
+});
+
+module.exports = router;
+module.exports.sendWhatsAppMessage = sendWhatsAppMessage;
+module.exports.WHATSAPP_TEMPLATES = WHATSAPP_TEMPLATES;
+

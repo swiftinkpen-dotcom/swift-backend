@@ -1,4 +1,4 @@
-require("dotenv").config();
+require("dotenv").config({ path: __dirname + "/.env" });
 const express = require("express");
 const cors = require("cors");
 const PDFDocument = require("pdfkit");
@@ -79,6 +79,10 @@ app.use(biometricRoutes);
 // Firebase Cloud Messaging Push Notification Engine
 const notificationRoutes = require("./routes/notificationRoutes");
 app.use("/api/notifications", notificationRoutes);
+
+// WhatsApp Notification & Meta Template Engine (Wamosy)
+const whatsappRoutes = require("./routes/whatsappRoutes");
+app.use("/api/whatsapp", whatsappRoutes);
 
 
 const PORT = process.env.PORT || 5000;
@@ -426,6 +430,7 @@ const COMPANY_TABLES = {
   biometricDedup: "swift_company_biometric_dedup",
   teamGroups: "swift_company_team_groups",
   teamMessages: "swift_company_team_messages",
+  digitalDocs: "swift_company_digital_docs",
 };
 
 // Helper to check and create a composite key table (HASH + RANGE)
@@ -582,7 +587,7 @@ app.get("/api/companies/initial-state", async (req, res) => {
   try {
     const [
       config, employees, attendance, leaves, payrolls,
-      assets, assignments, docLibrary, journeys, notices, docAssets, roles, docRequests, holidays, roster, grievances, requests, devices
+      assets, assignments, docLibrary, journeys, notices, docAssets, roles, docRequests, holidays, roster, grievances, requests, devices, digitalDocs
     ] = await Promise.all([
       getTenantItems(COMPANY_TABLES.config, tenantId),
       getTenantItems(COMPANY_TABLES.employees, tenantId),
@@ -602,6 +607,7 @@ app.get("/api/companies/initial-state", async (req, res) => {
       getTenantItems(COMPANY_TABLES.grievances, tenantId),
       getTenantItems(COMPANY_TABLES.requests, tenantId),
       getTenantItems(COMPANY_TABLES.devices, tenantId),
+      getTenantItems(COMPANY_TABLES.digitalDocs, tenantId),
     ]);
 
     let companyConfig = config.find((c) => c.id === "config") || null;
@@ -868,9 +874,17 @@ app.get("/api/companies/initial-state", async (req, res) => {
       }
     }
 
+    const sortedDigitalDocs = [...(digitalDocs || [])].sort(
+      (a, b) => new Date(b.updatedAt || b.createdAt || 0).getTime() - new Date(a.updatedAt || a.createdAt || 0).getTime()
+    );
+    if (companyConfig) {
+      companyConfig.digitalDocs = sortedDigitalDocs;
+    }
+
     res.json({
       config: companyConfig,
       docAssets: companyDocAssets,
+      digitalDocs: sortedDigitalDocs,
       employees,
       attendance,
       leaves,
@@ -922,7 +936,10 @@ app.post("/api/companies/approval-settings", async (req, res) => {
     const currentConfig = configRes.Item || { tenantId, id: "config" };
     const updatedConfig = {
       ...currentConfig,
-      approvalWorkflows: workflows,
+      approvalWorkflows: {
+        ...(currentConfig.approvalWorkflows || {}),
+        ...workflows,
+      },
       updatedAt: new Date().toISOString(),
     };
     if (workflows.grievance && Array.isArray(workflows.grievance)) {
@@ -1873,32 +1890,118 @@ async function createCompanyNotice(tenantId, { title, description, category, tar
   }
 }
 
-// 1b. Create Document Approval Request
+// 1b. Create Document Approval Request (Syncs with Admin Documentations Multi-Stage Workflow & Execution Strategy)
 app.post("/api/documents/request", async (req, res) => {
-  const { tenantId, letterKey, letterTitle, employeeId, employeeName, employeeEmail, templateBody, format, requestedBy, note, approvalChain } = req.body;
+  const {
+    tenantId,
+    letterKey,
+    letterTitle,
+    employeeId,
+    employeeName,
+    employeeEmail,
+    templateBody,
+    format,
+    requestedBy,
+    note,
+    approvalChain,
+    approvalMode: reqApprovalMode,
+    approvers: reqApprovers,
+  } = req.body;
   if (!tenantId || !letterKey || !employeeId) {
     return res.status(400).json({ error: "Missing required fields: tenantId, letterKey, employeeId" });
   }
 
   try {
-    const chain = Array.isArray(approvalChain) && approvalChain.length > 0 ? approvalChain : ["HR Manager"];
-    const steps = chain.map((approver) => ({
-      approver,
-      status: "pending",
-    }));
+    // Look up matching Admin Panel Digital Document configuration for this document type
+    let matchedDigitalDoc = null;
+    try {
+      const allDigitalDocs = await getTenantItems(COMPANY_TABLES.digitalDocs, tenantId);
+      const activeDocs = (allDigitalDocs || [])
+        .filter((d) => d.status !== "DRAFT")
+        .sort((a, b) => new Date(b.updatedAt || b.createdAt || 0).getTime() - new Date(a.updatedAt || a.createdAt || 0).getTime());
+
+      const slugAliases = (MOBILE_DOC_SLUG_ALIASES[letterKey] || []).map((s) => s.toLowerCase());
+      const titleLower = (letterTitle || "").toLowerCase().trim();
+      const rawSlug = String(letterKey).toLowerCase().replace(/^doc-/, "").replace(/[-_]/g, " ").trim();
+
+      const matchesDocType = (d) => {
+        const dName = (d.name || "").toLowerCase().trim();
+        const dType = (d.documentType || "").toLowerCase().trim();
+        if (d.id === letterKey) return true;
+        if (titleLower && (dName === titleLower || dType === titleLower)) return true;
+        if (slugAliases.some((a) => dName === a || dType === a || dName.includes(a) || a.includes(dName))) return true;
+        if (rawSlug && (dName.includes(rawSlug) || dType.includes(rawSlug))) return true;
+        return false;
+      };
+
+      const matchesEmp = (d) =>
+        d.employeeId === employeeId ||
+        d.employeeCode === employeeId ||
+        (employeeName && d.employeeName && d.employeeName.toLowerCase() === String(employeeName).toLowerCase());
+
+      matchedDigitalDoc =
+        activeDocs.find((d) => matchesEmp(d) && matchesDocType(d)) ||
+        activeDocs.find((d) => matchesDocType(d)) ||
+        null;
+    } catch (_e) {}
+
+    const effectiveApprovalMode = matchedDigitalDoc?.approvalMode || reqApprovalMode || "sequential";
+    const configuredApprovers =
+      (Array.isArray(matchedDigitalDoc?.approvers) && matchedDigitalDoc.approvers.length > 0
+        ? matchedDigitalDoc.approvers
+        : Array.isArray(reqApprovers) && reqApprovers.length > 0
+        ? reqApprovers
+        : null);
+
+    let steps = [];
+    if (configuredApprovers && configuredApprovers.length > 0) {
+      steps = configuredApprovers.map((s, idx) => ({
+        id: s.id || `step-${idx + 1}`,
+        approver: s.approverRoleOrName || s.roleType || s.approver || "HR Manager",
+        approverEmployeeId: s.approverEmployeeId || null,
+        approverEmployeeIds: Array.isArray(s.approverEmployeeIds) ? s.approverEmployeeIds : [],
+        roleType: s.roleType || "",
+        category: s.category || "role",
+        order: s.order || idx + 1,
+        status: "pending",
+      }));
+    } else {
+      const chain = Array.isArray(approvalChain) && approvalChain.length > 0 ? approvalChain : ["HR Manager"];
+      steps = chain.map((approver, idx) => ({
+        id: `step-${idx + 1}`,
+        approver: typeof approver === "string" ? approver : approver?.approverRoleOrName || "HR Manager",
+        status: "pending",
+      }));
+    }
+
+    // Remove older requests for the same employee & letterKey so the active request is clean
+    try {
+      const existingReqs = await getTenantItems(COMPANY_TABLES.docRequests, tenantId);
+      const stale = (existingReqs || []).filter(
+        (r) =>
+          r.employeeId === employeeId &&
+          (r.letterKey === letterKey || (r.letterTitle || "").toLowerCase() === (letterTitle || "").toLowerCase())
+      );
+      for (const oldReq of stale) {
+        await ddb.send(new DeleteCommand({ TableName: COMPANY_TABLES.docRequests, Key: { tenantId, id: oldReq.id } }));
+      }
+    } catch (_e) {}
 
     const docReq = {
       id: crypto.randomUUID(),
       tenantId,
       letterKey,
-      letterTitle: letterTitle || letterKey,
+      digitalDocId: matchedDigitalDoc?.id || letterKey,
+      letterTitle: matchedDigitalDoc?.name || letterTitle || letterKey,
       employeeId,
       employeeName: employeeName || "Employee",
       employeeEmail: employeeEmail || "",
-      templateBody: templateBody || "",
+      templateBody: matchedDigitalDoc?.contentHtml || templateBody || "",
       format: format || "pdf",
       requestedBy: requestedBy || "Employee",
       requestedAt: new Date().toISOString(),
+      approvalMode: effectiveApprovalMode,
+      canBeDownloaded: matchedDigitalDoc ? matchedDigitalDoc.canBeDownloaded !== false : true,
       steps,
       currentStep: 0,
       status: "pending",
@@ -1910,7 +2013,7 @@ app.post("/api/documents/request", async (req, res) => {
     // Generate real-time notification
     await createCompanyNotice(tenantId, {
       title: "Document Approval Requested",
-      description: `New ${letterTitle || letterKey} request submitted by ${requestedBy || "Admin"} for employee (${employeeId}).`,
+      description: `New ${docReq.letterTitle} request submitted by ${requestedBy || "Employee"} (${effectiveApprovalMode.replace(/_/g, " ")} workflow).`,
       category: "approval",
       targetRole: steps[0]?.approver || "HR Manager",
     });
@@ -1921,7 +2024,30 @@ app.post("/api/documents/request", async (req, res) => {
   }
 });
 
-// 1c. Approve / Reject Document Step (Strict Role-Based Permission Enforced)
+function doesDocStepMatchActor(step, actorId, actorName, actorRole, actorDesignation) {
+  if (!step) return false;
+  if (actorId && step.approverEmployeeId && step.approverEmployeeId === actorId) return true;
+  if (actorId && Array.isArray(step.approverEmployeeIds) && step.approverEmployeeIds.includes(actorId)) return true;
+
+  const approverLabel = (step.approver || step.approverRoleOrName || "").toLowerCase().trim();
+  const roleTypeLabel = (step.roleType || "").toLowerCase().trim();
+  const aName = (actorName || "").toLowerCase().trim();
+  const aRole = (actorRole || "").toLowerCase().trim();
+  const aDesig = (actorDesignation || "").toLowerCase().trim();
+
+  if (aName && (approverLabel === aName || approverLabel.startsWith(aName + " (") || approverLabel.includes(aName))) {
+    return true;
+  }
+  if (aRole && (approverLabel === aRole || roleTypeLabel === aRole || approverLabel.includes(aRole))) {
+    return true;
+  }
+  if (aDesig && (approverLabel === aDesig || roleTypeLabel === aDesig || approverLabel.includes(aDesig))) {
+    return true;
+  }
+  return false;
+}
+
+// 1c. Approve / Reject Document Step (Supports Sequential, All Must Approve, and Any One Approval Strategies)
 app.post("/api/documents/act", async (req, res) => {
   const { tenantId, requestId, action, comment, actorId, actorName, actorRole } = req.body;
   if (!tenantId || !requestId || !action) {
@@ -1941,30 +2067,77 @@ app.post("/api/documents/act", async (req, res) => {
       return res.status(400).json({ error: `This request has already been ${docReq.status}.` });
     }
 
-    // 2. Fetch actor's role permissions
-    let allowedToApprove = true;
-    if (actorRole && actorRole !== "Admin" && actorRole !== "Super Admin" && actorRole !== "CEO / Super Admin") {
+    const steps = [...(docReq.steps || [])];
+    const mode = docReq.approvalMode || "sequential";
+
+    // Look up actor employee record for designation matching
+    let actorDesignation = "";
+    try {
+      if (actorId) {
+        const empRes = await ddb.send(new GetCommand({
+          TableName: COMPANY_TABLES.employees,
+          Key: { tenantId, id: actorId },
+        }));
+        if (empRes.Item) {
+          actorDesignation = empRes.Item.designation || "";
+        }
+      }
+    } catch (_e) {}
+
+    // 2. Verify authorization: either assigned to a pending step on this document OR has role/executive approval permission
+    const activePendingIdx = steps.findIndex((s) => s.status === "pending");
+    const matchingStepIdx = steps.findIndex(
+      (s) => s.status === "pending" && doesDocStepMatchActor(s, actorId, actorName, actorRole, actorDesignation)
+    );
+
+    let allowedToApprove = false;
+    const isExecRole =
+      actorRole === "Admin" ||
+      actorRole === "Super Admin" ||
+      actorRole === "CEO / Super Admin" ||
+      /founder|ceo|director|admin|hr/i.test(actorRole || "") ||
+      /founder|ceo|director|admin|hr/i.test(actorDesignation || "");
+
+    if (mode === "sequential") {
+      const currentIdx = docReq.currentStep !== undefined && steps[docReq.currentStep]?.status === "pending"
+        ? docReq.currentStep
+        : activePendingIdx;
+      if (currentIdx !== -1 && doesDocStepMatchActor(steps[currentIdx], actorId, actorName, actorRole, actorDesignation)) {
+        allowedToApprove = true;
+      }
+    } else if (matchingStepIdx !== -1) {
+      allowedToApprove = true;
+    }
+
+    if (!allowedToApprove && isExecRole) {
+      allowedToApprove = true;
+    }
+
+    if (!allowedToApprove && actorRole) {
       const rolesRes = await getTenantItems(COMPANY_TABLES.roles, tenantId);
       const matchedRole = rolesRes.find((r) => r.id === actorRole || r.name === actorRole);
-      if (matchedRole) {
-        allowedToApprove = canRoleApproveDoc(matchedRole, docReq.letterKey);
-      } else {
-        allowedToApprove = false;
+      if (matchedRole && canRoleApproveDoc(matchedRole, docReq.letterKey)) {
+        allowedToApprove = true;
       }
     }
 
     if (!allowedToApprove) {
       return res.status(403).json({
-        error: "Access Denied: Your assigned role does not have permission to approve this category of document.",
+        error: "Access Denied: You are not the designated approver for the current stage of this document.",
       });
     }
 
-    // 3. Update approval step
-    const steps = [...(docReq.steps || [])];
-    const idx = docReq.currentStep || 0;
-    if (idx < steps.length) {
-      steps[idx] = {
-        ...steps[idx],
+    // 3. Determine which step index is being acted on and compute next workflow state by Execution Strategy
+    let targetIdx =
+      mode === "sequential"
+        ? (docReq.currentStep !== undefined && steps[docReq.currentStep]?.status === "pending" ? docReq.currentStep : activePendingIdx)
+        : (matchingStepIdx !== -1 ? matchingStepIdx : activePendingIdx);
+
+    if (targetIdx === -1) targetIdx = 0;
+
+    if (targetIdx < steps.length) {
+      steps[targetIdx] = {
+        ...steps[targetIdx],
         status: action === "approve" ? "approved" : "rejected",
         comment: comment || "",
         actedAt: new Date().toISOString(),
@@ -1973,16 +2146,33 @@ app.post("/api/documents/act", async (req, res) => {
     }
 
     let nextStatus = "pending";
-    let nextStep = idx;
+    let nextStep = targetIdx;
 
     if (action === "reject") {
       nextStatus = "rejected";
-    } else {
-      const nextIdx = idx + 1;
-      if (nextIdx >= steps.length) {
+    } else if (mode === "any_one") {
+      // Any One Can Approve: single approval completes the workflow immediately
+      nextStatus = "approved";
+      nextStep = targetIdx;
+    } else if (mode === "all_must_approve") {
+      // All Must Approve: every step must reach "approved"
+      const remainingIdx = steps.findIndex((s) => s.status === "pending");
+      if (remainingIdx === -1) {
         nextStatus = "approved";
+        nextStep = steps.length - 1;
       } else {
-        nextStep = nextIdx;
+        nextStatus = "pending";
+        nextStep = remainingIdx;
+      }
+    } else {
+      // Sequential (Ordered Step-by-Step Flow)
+      const nextPendingIdx = steps.findIndex((s, i) => i > targetIdx && s.status === "pending");
+      if (nextPendingIdx === -1) {
+        nextStatus = "approved";
+        nextStep = steps.length - 1;
+      } else {
+        nextStatus = "pending";
+        nextStep = nextPendingIdx;
       }
     }
 
@@ -2885,6 +3075,18 @@ app.post("/api/companies/mutate", async (req, res) => {
     if (table === 'attendance') {
       console.log(`[Mutate] attendance SAVED successfully: ${item.id}`);
     }
+
+    // Automatically send Appointment Letter (Email + Mobile App) when employee profile reaches 100% onboarding completion
+    if (table === "employees" && !item.appointmentLetterSent) {
+      const onboarding = calculateBackendEmployeeOnboarding(item);
+      if (onboarding.isComplete) {
+        console.log(`[Mutate] Employee ${item.name} (${item.empCode}) reached 100% onboarding! Auto-dispatching Appointment Letter to Email & Mobile App...`);
+        autoDispatchAppointmentLetterToEmailAndApp(item.tenantId, item).catch((err) =>
+          console.error(`[Mutate] Auto Appointment Letter dispatch error:`, err.message)
+        );
+      }
+    }
+
     res.json({ success: true, item });
   } catch (error) {
     console.error(`[Mutate] DynamoDB ERROR for ${table}/${item.id}:`, error.message);
@@ -3184,6 +3386,13 @@ app.post("/api/companies/face-register", async (req, res) => {
           Item: emp
         }));
         console.log(`[FaceRegister] Updated employee record in DynamoDB for ${employeeId}: faceRegistered=true, photoDataUrl=${s3Url}`);
+
+        if (!emp.appointmentLetterSent && calculateBackendEmployeeOnboarding(emp).isComplete) {
+          console.log(`[FaceRegister] Employee ${emp.name} (${emp.empCode}) reached 100% onboarding! Auto-dispatching Appointment Letter to Email & Mobile App...`);
+          autoDispatchAppointmentLetterToEmailAndApp(tenantId, emp).catch((err) =>
+            console.error(`[FaceRegister] Auto Appointment Letter dispatch error:`, err.message)
+          );
+        }
       }
     } catch (dbErr) {
       console.warn(`[FaceRegister] DynamoDB update note:`, dbErr.message);
@@ -5843,115 +6052,495 @@ app.get("/api/companies/doc-assets-base64", async (req, res) => {
   }
 });
 
-// Single Appointment Letter Email Route with PDF Attachment
+// Helper: Calculate 24-point employee profile & onboarding completion percentage on the backend
+function calculateBackendEmployeeOnboarding(employee) {
+  if (!employee) return { percentage: 0, isComplete: false, completedCount: 0, totalCount: 24 };
+  const checks = [
+    Boolean(employee.name && String(employee.name).trim() !== ""),
+    Boolean(employee.gender && String(employee.gender).trim() !== ""),
+    Boolean(employee.dob && String(employee.dob).trim() !== "" && employee.dob !== "-"),
+    Boolean(employee.bloodGroup && String(employee.bloodGroup).trim() !== "" && employee.bloodGroup !== "-"),
+    Boolean(employee.maritalStatus && String(employee.maritalStatus).trim() !== ""),
+    Boolean(employee.phone && String(employee.phone).trim() !== "" && employee.phone !== "-"),
+    Boolean(
+      (employee.emergencyContact && String(employee.emergencyContact).trim() !== "" && employee.emergencyContact !== "-") ||
+        (employee.emergencyPhone2 && String(employee.emergencyPhone2).trim() !== "")
+    ),
+    Boolean(employee.emergencyName && String(employee.emergencyName).trim() !== "" && employee.emergencyName !== "-"),
+    Boolean(
+      (employee.address && String(employee.address).trim() !== "" && employee.address !== "-") ||
+        (employee.addressLine1 && String(employee.addressLine1).trim() !== "") ||
+        (employee.city && String(employee.city).trim() !== "")
+    ),
+    Boolean(employee.department && String(employee.department).trim() !== "" && employee.department !== "-"),
+    Boolean(employee.designation && String(employee.designation).trim() !== "" && employee.designation !== "-"),
+    Boolean((employee.doj || employee.joiningDate) && employee.doj !== "-"),
+    Boolean(employee.shiftId || employee.shift || employee.shiftStart),
+    Boolean(
+      (employee.bankName && String(employee.bankName).trim() !== "" && employee.bankName !== "-") ||
+        (employee.bankAccount && String(employee.bankAccount).trim() !== "")
+    ),
+    Boolean(
+      (employee.bankAcc && String(employee.bankAcc).trim() !== "" && employee.bankAcc !== "-") ||
+        (employee.bankAccount && String(employee.bankAccount).trim() !== "")
+    ),
+    Boolean(employee.bankIfsc && String(employee.bankIfsc).trim() !== "" && employee.bankIfsc !== "-"),
+    Boolean((employee.pan && employee.pan !== "-") || (employee.panNumber && employee.panNumber !== "-")),
+    Boolean(employee.aadhaar && String(employee.aadhaar).trim() !== "" && employee.aadhaar !== "-"),
+    Boolean((employee.uan && String(employee.uan).trim() !== "" && employee.uan !== "-") || employee.pfEligible !== undefined),
+    Boolean(Array.isArray(employee.skills) && employee.skills.length > 0),
+    Boolean(Array.isArray(employee.languagesKnown) && employee.languagesKnown.length > 0),
+    Boolean(Array.isArray(employee.extraCurricular) && employee.extraCurricular.length > 0),
+    Boolean(Array.isArray(employee.education) && employee.education.length > 0),
+    Boolean(
+      (Array.isArray(employee.documentsUploaded) && employee.documentsUploaded.length > 0) ||
+        employee.faceRegistered ||
+        (employee.photoDataUrl && String(employee.photoDataUrl).startsWith("http")) ||
+        employee.acceptance?.signed ||
+        employee.signedDocs
+    ),
+  ];
+  const completedCount = checks.filter(Boolean).length;
+  const totalCount = checks.length;
+  const percentage = Math.round((completedCount / totalCount) * 100);
+  return { percentage, isComplete: percentage === 100, completedCount, totalCount };
+}
+
+// Helper: Automatically generate server-rendered Appointment Letter PDF, email to employee, and push to Mobile App
+const activeAutoApptDispatches = new Set();
+
+async function autoDispatchAppointmentLetterToEmailAndApp(tenantId, employeeRecord, options = {}) {
+  if (!tenantId || !employeeRecord || !employeeRecord.id) {
+    return { success: false, error: "Missing tenantId or employeeRecord" };
+  }
+  const lockKey = `${tenantId}:${employeeRecord.id}`;
+  if (activeAutoApptDispatches.has(lockKey)) {
+    return { success: false, skipped: true, reason: "Dispatch already in progress" };
+  }
+  activeAutoApptDispatches.add(lockKey);
+
+  try {
+    const [allDigitalDocs, configList, docAssetsList, existingReqs] = await Promise.all([
+      getTenantItems(COMPANY_TABLES.digitalDocs, tenantId),
+      getTenantItems(COMPANY_TABLES.config, tenantId),
+      getTenantItems(COMPANY_TABLES.docAssets, tenantId),
+      getTenantItems(COMPANY_TABLES.docRequests, tenantId),
+    ]);
+
+    // Find saved Appointment Letter template for this tenant (prefer latest saved)
+    const apptDocs = (allDigitalDocs || [])
+      .filter((d) => {
+        const nameLower = String(d.name || "").toLowerCase();
+        const typeLower = String(d.documentType || "").toLowerCase();
+        return (
+          nameLower.includes("appointment") ||
+          typeLower.includes("appointment") ||
+          d.id === "appointment_letter" ||
+          d.id === "doc-appointment"
+        );
+      })
+      .sort((a, b) => new Date(b.updatedAt || b.createdAt || 0).getTime() - new Date(a.updatedAt || a.createdAt || 0).getTime());
+
+    const digitalDoc = apptDocs[0];
+    if (!digitalDoc) {
+      console.warn(`[AutoAppointmentLetter] Skipped for ${employeeRecord.name} (${employeeRecord.empCode}): No Appointment Letter template configured in Documentations for tenant ${tenantId}`);
+      return {
+        success: false,
+        code: "TEMPLATE_NOT_CONFIGURED",
+        error: "Please configure an Appointment Letter template in Documentations first",
+      };
+    }
+
+    const company = configList?.[0] || {};
+    const docAssetItem = docAssetsList?.[0] || {};
+    const PDFDocument = require("pdfkit");
+    const { PassThrough } = require("stream");
+
+    const lh = digitalDoc.letterhead || {
+      enabled: true,
+      style: docAssetItem?.letterheadDataUrl ? "uploaded" : "modern",
+      showLogo: true,
+      companyName: company?.name || company?.legalName || "SWIFT Technologies Pvt. Ltd.",
+      address: company?.address || "Tower B, Silicon Heights, OMR, Chennai - 600096",
+      email: company?.email || "hr@creatonshr.com",
+      phone: company?.phone || "+91 44 2876 5400",
+      website: company?.website || "www.creatonshr.com",
+    };
+
+    const ft = digitalDoc.footer || {
+      enabled: true,
+      style: docAssetItem?.footerDataUrl ? "uploaded" : "standard",
+      showPageNumbers: true,
+      showConfidentialNotice: true,
+      confidentialText: "STRICTLY CONFIDENTIAL • FOR AUTHORIZED RECIPIENT ONLY",
+    };
+
+    const effectiveCompany = {
+      ...company,
+      name: lh?.companyName || company?.name || company?.legalName || "SWIFT Technologies Pvt. Ltd.",
+      address: lh?.address || company?.address || "Tower B, Silicon Heights, OMR, Chennai - 600096",
+      email: lh?.email || company?.email || "hr@creatonshr.com",
+      phone: lh?.phone || company?.phone || "+91 44 2876 5400",
+    };
+
+    const defaultApprovers = [
+      {
+        id: "s-1",
+        category: "role",
+        roleType: "HR Manager",
+        approverRoleOrName: "HR Manager",
+        order: 1,
+        status: "APPROVED",
+        requireSignature: true,
+      },
+      {
+        id: "s-2",
+        category: "role",
+        roleType: "Authorized Signatory",
+        approverRoleOrName: "Authorized Signatory",
+        order: 2,
+        status: "APPROVED",
+        requireSignature: true,
+      },
+    ];
+
+    const effectiveApprovers =
+      Array.isArray(digitalDoc.approvers) && digitalDoc.approvers.length > 0
+        ? digitalDoc.approvers
+        : defaultApprovers;
+
+    const s3Fetcher = async (url) => {
+      if (!url || typeof url !== "string" || !url.includes("amazonaws.com/")) return null;
+      const match = url.match(/amazonaws\.com\/(.+)$/);
+      if (!match) return null;
+      const key = decodeURIComponent(match[1]);
+      const s3Res = await s3.send(
+        new GetObjectCommand({
+          Bucket: process.env.S3_BUCKET_NAME || "swift-hrms-uploads",
+          Key: key,
+        })
+      );
+      const bytes = await s3Res.Body.transformToByteArray();
+      return Buffer.from(bytes);
+    };
+
+    const stripHtmlToPlain = (html) => {
+      if (!html) return "";
+      return String(html)
+        .replace(/<br\s*\/?>/gi, "\n")
+        .replace(/<\/p>/gi, "\n\n")
+        .replace(/<\/h[1-6]>/gi, "\n\n")
+        .replace(/<\/li>/gi, "\n")
+        .replace(/<li[^>]*>/gi, "• ")
+        .replace(/<[^>]+>/g, "")
+        .replace(/&nbsp;/g, " ")
+        .replace(/&amp;/g, "&")
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
+    };
+
+    const escapeHtml = (str) =>
+      String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+
+    const rawHtml =
+      digitalDoc.contentHtml ||
+      `<p>Date: {{current_date}}</p><p>Dear {{employee_name}},</p><p>We are pleased to appoint you as {{designation}} in {{department}} at {{company_name}} effective {{date_of_joining}}.</p>`;
+    const resolvedHtml = resolveOfficialDocTags(rawHtml, employeeRecord, effectiveCompany, {});
+    const resolvedPlainText = stripHtmlToPlain(resolvedHtml);
+
+    const empNameClean = (employeeRecord.name || employeeRecord.empCode || "Employee").replace(/[^a-zA-Z0-9_-]/g, "_");
+    const filename = `Appointment_Letter_${empNameClean}.pdf`;
+
+    const pass = new PassThrough();
+    const chunks = [];
+    const bufferPromise = new Promise((resolve, reject) => {
+      pass.on("data", (c) => chunks.push(c));
+      pass.on("end", () => resolve(Buffer.concat(chunks)));
+      pass.on("error", reject);
+    });
+
+    await renderOfficialDocumentPdf(PDFDocument, pass, {
+      title: digitalDoc.name || "Appointment Letter",
+      html: resolvedHtml,
+      letterhead: lh,
+      footer: ft,
+      assets: docAssetItem,
+      company: effectiveCompany,
+      tableData: digitalDoc.tableData || null,
+      approvers: effectiveApprovers,
+      employeeName: employeeRecord.name || "Employee Signature",
+      includeCompanySeal: digitalDoc.includeCompanySeal !== false,
+      docNumber: digitalDoc.docNumber || `APPT-${employeeRecord.empCode || "001"}`,
+      s3Fetcher,
+    });
+    const pdfBuffer = await bufferPromise;
+
+    let s3Url = "";
+    try {
+      await ensureS3Bucket();
+      const s3Key = `${tenantId}/official-documents/${Date.now()}_${filename}`;
+      await s3.send(
+        new PutObjectCommand({
+          Bucket: BUCKET_NAME,
+          Key: s3Key,
+          Body: pdfBuffer,
+          ContentType: "application/pdf",
+          ContentDisposition: `attachment; filename="${filename}"`,
+        })
+      );
+      s3Url = `https://${BUCKET_NAME}.s3.${region}.amazonaws.com/${s3Key}`;
+    } catch (s3Err) {
+      console.warn("[AutoAppointmentLetter] S3 upload warning:", s3Err.message);
+    }
+
+    const nowISO = new Date().toISOString();
+    const recipientEmail =
+      options.to || employeeRecord.email || employeeRecord.workEmail || employeeRecord.personalEmail || "";
+    let emailDelivered = false;
+    let messageId = null;
+
+    // 1. Dispatch Email with Server-Rendered PDF Attachment
+    if (recipientEmail && recipientEmail.includes("@")) {
+      const safeComp = escapeHtml(effectiveCompany.name || "SwiftHR Enterprise");
+      const safeEmpName = escapeHtml(employeeRecord.name || "Employee");
+      const safeEmpCode = escapeHtml(employeeRecord.empCode || "EMP");
+      const emailSubject =
+        options.subject ||
+        `Formal Letter of Appointment — ${employeeRecord.name || "Employee"} (${employeeRecord.empCode || "EMP"})`;
+
+      const htmlBody = `
+        <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 640px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; background-color: #ffffff;">
+          <div style="background: linear-gradient(135deg, #065f46, #047857); padding: 24px; color: #ffffff;">
+            <h2 style="margin: 0; font-size: 20px;">${safeComp}</h2>
+            <p style="margin: 4px 0 0; font-size: 13px; opacity: 0.9;">Formal Letter of Appointment · 100% Onboarding Completed</p>
+          </div>
+          <div style="padding: 24px; color: #1e293b; line-height: 1.6;">
+            <p style="margin-top: 0;">Dear <strong>${safeEmpName}</strong> (Employee ID: <strong>${safeEmpCode}</strong>),</p>
+            <p>Congratulations on completing <strong>100% of your employee onboarding</strong> at <strong>${safeComp}</strong>!</p>
+            <div style="background-color: #f0fdf4; border: 1px solid #bbf7d0; border-left: 4px solid #059669; padding: 14px 16px; margin: 18px 0; border-radius: 8px; font-size: 13.5px; color: #166534;">
+              <strong>✅ Official Appointment Letter Issued (Email & Mobile App)</strong><br/>
+              Your personalized, officially signed Appointment Letter PDF is attached to this email and has also been delivered directly to your <strong>SwiftHR Mobile App</strong> under the <strong>Documents</strong> tab.
+            </div>
+            ${
+              s3Url
+                ? `<div style="margin: 20px 0;">
+                    <a href="${s3Url}" style="display: inline-block; background-color: #059669; color: #ffffff; text-decoration: none; padding: 10px 18px; border-radius: 8px; font-weight: 600; font-size: 13px;">📥 Download Official Appointment Letter PDF</a>
+                  </div>`
+                : ""
+            }
+            <p style="margin-bottom: 0; font-size: 13px; color: #64748b;">Warm regards,<br/><strong>HR Department</strong><br/>${safeComp}</p>
+          </div>
+        </div>
+      `;
+
+      try {
+        const info = await emailTransporter.sendMail({
+          from: `"${effectiveCompany.name || "SwiftHR"}" <${process.env.SMTP_USER || "no-reply@swifthr.shop"}>`,
+          to: recipientEmail,
+          subject: emailSubject,
+          html: htmlBody,
+          attachments: [
+            {
+              filename,
+              content: pdfBuffer,
+              contentType: "application/pdf",
+            },
+          ],
+        });
+        emailDelivered = true;
+        messageId = info.messageId;
+        console.log(`[AutoAppointmentLetter] Emailed to ${recipientEmail} (${employeeRecord.name}) - MessageId: ${info.messageId}`);
+      } catch (mailErr) {
+        console.error(`[AutoAppointmentLetter] Email error for ${recipientEmail}:`, mailErr.message);
+      }
+    }
+
+    // 2. Push Issued Appointment Letter to Employee Mobile App (swift_company_doc_requests + Notice)
+    let appDelivered = false;
+    try {
+      const prevApptReqs = (existingReqs || []).filter(
+        (r) =>
+          (r.employeeId === employeeRecord.id || r.employeeId === employeeRecord.empCode) &&
+          (r.digitalDocId === digitalDoc.id ||
+            r.letterKey === digitalDoc.id ||
+            r.letterKey === "doc-appointment" ||
+            String(r.letterTitle || "").toLowerCase().includes("appointment"))
+      );
+      for (const oldItem of prevApptReqs) {
+        if (oldItem.issuedByAdmin) {
+          await ddb
+            .send(
+              new DeleteCommand({
+                TableName: COMPANY_TABLES.docRequests,
+                Key: { tenantId, id: oldItem.id },
+              })
+            )
+            .catch(() => {});
+        }
+      }
+
+      const issuedReqId = `doc-appt-auto-${employeeRecord.id}`;
+      const issuedDocRecord = {
+        tenantId,
+        id: issuedReqId,
+        employeeId: employeeRecord.id,
+        employeeCode: employeeRecord.empCode || "",
+        employeeName: employeeRecord.name || "Employee",
+        employeeEmail: recipientEmail,
+        department: employeeRecord.department || "",
+        designation: employeeRecord.designation || "",
+        digitalDocId: digitalDoc.id || "doc-appointment",
+        letterKey: digitalDoc.id || "doc-appointment",
+        letterTitle: digitalDoc.name || "Appointment Letter",
+        category: digitalDoc.category || "I. Onboarding",
+        docNumber: digitalDoc.docNumber || `CHR-APPT-${new Date().getFullYear()}-${employeeRecord.empCode || "001"}`,
+        note: "Auto-issued upon 100% Onboarding Completion",
+        requestedOn: nowISO.slice(0, 10),
+        sentAt: nowISO,
+        sentBy: "HR System (100% Onboarding)",
+        sentChannel: "both",
+        issuedByAdmin: true,
+        autoIssuedOnOnboarding: true,
+        canBeDownloaded: true,
+        status: "approved",
+        currentStep: 0,
+        steps: [
+          {
+            role: "HR System",
+            approver: "Auto-Issued (100% Onboarding)",
+            status: "approved",
+            date: nowISO.slice(0, 10),
+            comment: "Automatically dispatched to Email & Mobile App upon 100% onboarding completion",
+          },
+        ],
+        templateBody: resolvedPlainText,
+        contentHtml: resolvedHtml,
+        pdfUrl: s3Url,
+      };
+
+      await ddb.send(
+        new PutCommand({
+          TableName: COMPANY_TABLES.docRequests,
+          Item: issuedDocRecord,
+        })
+      );
+
+      await createCompanyNotice(tenantId, {
+        title: `🎉 Official Appointment Letter Issued`,
+        content: `Congratulations ${employeeRecord.name}! You have completed 100% of your onboarding. Your official Appointment Letter has been sent to your email and is now available in the Documents section of your mobile app for viewing and download.`,
+        category: "Update",
+        pinned: true,
+        targetEmployeeIds: [employeeRecord.id],
+      });
+
+      appDelivered = true;
+      console.log(`[AutoAppointmentLetter] Delivered to Mobile App for ${employeeRecord.name} (${employeeRecord.empCode})`);
+    } catch (appErr) {
+      console.error(`[AutoAppointmentLetter] Mobile App delivery error:`, appErr.message);
+    }
+
+    // 3. Persist appointmentLetterSent = true on the employee record in DynamoDB
+    try {
+      employeeRecord.appointmentLetterSent = true;
+      employeeRecord.appointmentLetterSentAt = nowISO;
+      employeeRecord.appointmentLetterPdfUrl = s3Url || undefined;
+      await ddb.send(
+        new PutCommand({
+          TableName: COMPANY_TABLES.employees,
+          Item: employeeRecord,
+        })
+      );
+    } catch (empUpdateErr) {
+      console.warn(`[AutoAppointmentLetter] Employee flag update error:`, empUpdateErr.message);
+    }
+
+    return {
+      success: true,
+      emailDelivered,
+      appDelivered,
+      messageId,
+      pdfUrl: s3Url,
+      appointmentLetterSentAt: nowISO,
+    };
+  } finally {
+    activeAutoApptDispatches.delete(lockKey);
+  }
+}
+
+// Single Appointment Letter Email & Mobile App Route with Server-Rendered PDF Attachment
 app.post("/api/employees/send-appointment-letter", async (req, res) => {
   try {
     const {
-      tenantId,
+      tenantId: rawTenantId,
       employeeId,
       empCode,
       employeeName,
       to,
       subject,
-      companyName,
-      htmlBody,
-      pdfBase64,
-      pdfFileName,
-    } = req.body;
+    } = req.body || {};
 
-    if (!to || !to.includes("@")) {
-      return res.status(400).json({ success: false, error: "Valid recipient email ('to') is required" });
+    const tenantId = rawTenantId || req.headers["x-tenant-id"] || "superadmin";
+
+    // Locate employee in DynamoDB
+    let empRecord = null;
+    if (employeeId && tenantId) {
+      try {
+        const getRes = await ddb.send(
+          new GetCommand({
+            TableName: COMPANY_TABLES.employees,
+            Key: { tenantId, id: String(employeeId) },
+          })
+        );
+        empRecord = getRes.Item;
+      } catch (_e) {}
     }
 
-    const safeEmpName = employeeName || "Employee";
-    const safeEmpCode = empCode || "N/A";
-    const safeComp = companyName || "SwiftHR Enterprise";
-    const safeSubject = subject || `Official Appointment Letter — ${safeEmpName} (${safeEmpCode})`;
-    const fileName = pdfFileName || `Appointment_Letter_${safeEmpCode.replace(/[^a-zA-Z0-9_-]/g, "_")}.pdf`;
+    if (!empRecord && tenantId) {
+      const allEmps = await getTenantItems(COMPANY_TABLES.employees, tenantId);
+      empRecord = (allEmps || []).find(
+        (e) =>
+          (employeeId && (e.id === String(employeeId) || e.empCode === String(employeeId))) ||
+          (empCode && e.empCode === String(empCode))
+      );
+    }
 
-    const attachments = [];
-    if (pdfBase64) {
-      // Strip potential data URL prefix if sent as "data:application/pdf;base64,..."
-      const cleanBase64 = pdfBase64.includes(";base64,") ? pdfBase64.split(";base64,").pop() : pdfBase64;
-      attachments.push({
-        filename: fileName,
-        content: Buffer.from(cleanBase64, "base64"),
-        contentType: "application/pdf",
+    if (!empRecord) {
+      empRecord = {
+        tenantId,
+        id: String(employeeId || empCode || `emp-${Date.now()}`),
+        empCode: empCode || "EMP-001",
+        name: employeeName || "Employee",
+        email: to || "",
+      };
+    } else if (to && !empRecord.email) {
+      empRecord.email = to;
+    }
+
+    const result = await autoDispatchAppointmentLetterToEmailAndApp(tenantId, empRecord, {
+      to: to || empRecord.email,
+      subject,
+    });
+
+    if (!result.success) {
+      const statusCode = result.code === "TEMPLATE_NOT_CONFIGURED" ? 400 : 500;
+      return res.status(statusCode).json({
+        success: false,
+        code: result.code,
+        error: result.error || "Please configure an Appointment Letter template in Documentations first",
       });
     }
 
-    const defaultHtml = `
-      <div style="font-family: Arial, sans-serif; max-width: 650px; margin: 0 auto; padding: 28px; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff;">
-        <div style="text-align: center; margin-bottom: 24px;">
-          <h2 style="color: #059669; margin: 0; font-size: 22px;">Formal Letter of Appointment</h2>
-          <p style="color: #64748b; font-size: 14px; margin-top: 6px;">${safeComp} Workforce Operations</p>
-        </div>
-        <p style="color: #334155; font-size: 15px;">Dear <strong>${safeEmpName}</strong> (ID: <strong>${safeEmpCode}</strong>),</p>
-        <p style="color: #334155; font-size: 15px; line-height: 1.6;">
-          Congratulations on successfully completing <strong>100% of your onboarding process</strong> at <strong>${safeComp}</strong>!
-        </p>
-        <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 18px; margin: 20px 0;">
-          <p style="margin: 0; color: #166534; font-weight: bold; font-size: 14px;">✅ Official Appointment Letter Attached</p>
-          <p style="margin: 8px 0 0 0; color: #15803d; font-size: 13px; line-height: 1.5;">
-            Please find your officially verified Appointment Letter attached to this email as a PDF document for your records. It contains your formal designation, reporting structure, and compensation package.
-          </p>
-        </div>
-        <p style="color: #475569; font-size: 14px; line-height: 1.5;">
-          We are thrilled to have you as a valued member of our team and look forward to an impactful journey together.
-        </p>
-        <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 24px 0;" />
-        <p style="color: #94a3b8; font-size: 12px; text-align: center;">
-          This is an official automated dispatch from ${safeComp} via SwiftHR Systems.
-        </p>
-      </div>
-    `;
-
-    const info = await emailTransporter.sendMail({
-      from: `"${safeComp}" <${process.env.SMTP_USER || "no-reply@swifthr.shop"}>`,
-      to,
-      subject: safeSubject,
-      html: htmlBody || defaultHtml,
-      attachments,
+    return res.json({
+      success: true,
+      ...result,
     });
-
-    console.log(`[AppointmentLetterEmail] Successfully dispatched to ${to} (${safeEmpName}) - MessageId: ${info.messageId}`);
-
-    // If employeeId provided, update DynamoDB record so appointmentLetterSent = true
-    if (employeeId) {
-      try {
-        let empRecord = null;
-        if (tenantId) {
-          try {
-            const getRes = await ddb.send(new GetCommand({ TableName: COMPANY_TABLES.employees, Key: { tenantId, id: String(employeeId) } }));
-            empRecord = getRes.Item;
-          } catch {
-            // fallback to scan
-          }
-        }
-        if (!empRecord && tenantId) {
-          const scanRes = await ddb.send(new ScanCommand({
-            TableName: COMPANY_TABLES.employees,
-            FilterExpression: "tenantId = :tid AND (id = :eid OR empCode = :eid)",
-            ExpressionAttributeValues: { ":tid": tenantId, ":eid": String(employeeId) }
-          }));
-          if (scanRes.Items && scanRes.Items.length > 0) {
-            empRecord = scanRes.Items[0];
-          }
-        }
-
-
-        if (empRecord) {
-          empRecord.appointmentLetterSent = true;
-          empRecord.appointmentLetterSentAt = new Date().toISOString();
-          await ddb.send(new PutCommand({ TableName: COMPANY_TABLES.employees, Item: empRecord }));
-          console.log(`[AppointmentLetterEmail] Updated employee record ${employeeId}: appointmentLetterSent=true`);
-        }
-      } catch (dbErr) {
-        console.warn(`[AppointmentLetterEmail] Could not flag employee in DB:`, dbErr.message);
-      }
-    }
-
-    return res.json({ success: true, messageId: info.messageId });
   } catch (err) {
     console.error("[AppointmentLetterEmail] Dispatch failure:", err);
     return res.status(500).json({ success: false, error: err.message });
@@ -6636,120 +7225,281 @@ function renderDocumentTemplateText(templateText, employee, company, overrides =
   return result;
 }
 
-// Generate & Stream Personalized Document PDF
+const {
+  renderOfficialDocumentPdf,
+  resolveOfficialDocTags,
+  plainTextToHtml,
+} = require("./document-pdf-renderer");
+
+const MOBILE_DOC_SLUG_ALIASES = {
+  "doc-joining": ["joining form", "joining_form"],
+  "doc-offer": ["offer letter", "offer_letter"],
+  "doc-appointment": ["appointment letter", "appointment_letter"],
+  "doc-nda": ["nda", "non-disclosure agreement (nda)", "non-disclosure agreement"],
+  "doc-code-conduct": ["code of conduct & workplace ethics", "employee code of conduct", "code of conduct"],
+  "doc-asset-handover": ["asset handover forms", "asset handover form"],
+  "doc-prob-confirm": ["probation confirmation letter", "probation confirmation"],
+  "doc-prob-ext": ["probation extension letter", "probation extension"],
+  "doc-transfer": ["transfer letter"],
+  "doc-promotion": ["promotion letter"],
+  "doc-increment": ["increment / compensation revision letter", "increment letter", "salary revision letter"],
+  "doc-show-cause": ["show cause notice"],
+  "doc-warning": ["warning letter"],
+  "doc-relieve": ["relieving letter"],
+  "doc-exp": ["work experience certificate", "experience certificate"],
+  "doc-salary-cert": ["salary & income certificate", "salary certificate"],
+  "doc-bonafide": ["bonafide employment certificate", "bonafide certificate"],
+  "doc-emp-verif": ["employment verification letter"],
+  "doc-visa-noc": ["visa support & no objection certificate (noc)", "no objection certificate", "noc"],
+};
+
+// Generate & Stream Personalized Document PDF (matches DigitalDocumentFullPreview layout)
 async function handleGenerateDocumentPDF(req, res) {
   try {
-    const tenantId = req.query.tenantId || req.body.tenantId || req.headers["x-tenant-id"] || "superadmin";
-    const employeeId = req.query.employeeId || req.body.employeeId;
-    const docId = req.query.docId || req.body.docId || "doc-offer";
-    const customContent = req.body.content || req.query.content;
-    const customSubject = req.body.subject || req.query.subject;
-    const customSignatoryName = req.body.signatoryName || req.query.signatoryName;
-    const customSignatoryRole = req.body.signatoryRole || req.query.signatoryRole;
+    const b = req.body || {};
+    const q = req.query || {};
+    const tenantId = q.tenantId || b.tenantId || req.headers["x-tenant-id"] || "superadmin";
+    const employeeId = q.employeeId || b.employeeId;
+    const docId = q.docId || b.docId || "doc-offer";
+    const customContent = q.content || b.content;
+    const customSubject = q.subject || b.subject;
+    const customSignatoryName = q.signatoryName || b.signatoryName;
+    const customSignatoryRole = q.signatoryRole || b.signatoryRole;
 
-    const [employees, configList] = await Promise.all([
+    const [employees, configList, docAssetsList] = await Promise.all([
       getTenantItems(COMPANY_TABLES.employees, tenantId),
       getTenantItems(COMPANY_TABLES.config, tenantId),
+      getTenantItems(COMPANY_TABLES.docAssets, tenantId),
     ]);
 
-    const company = configList.find((c) => c.id === "config") || {};
-    const employee = (employees || []).find((e) => e.id === employeeId || e.empCode === employeeId || e.name === employeeId) || employees?.[0] || {
-      name: "Aditya Sharma",
-      empCode: "SW-1002",
-      designation: "Senior Software Engineer",
-      department: "Engineering",
-      basic: 65000,
-      doj: "01-Jul-2024",
-    };
-
-    // Find configured workflow template if exists
+    const company = configList.find((c) => c.id === "config") || configList[0] || {};
+    const docAssetItem = docAssetsList.find((d) => d.id === "doc_assets") || docAssetsList[0] || {};
     const docWorkflows = company?.approvalWorkflows?.documents || [];
     const workflowItem = docWorkflows.find((d) => d.id === docId);
 
-    const rawTemplate = customContent || workflowItem?.documentTemplate || DEFAULT_BACKEND_DOC_TEMPLATES[docId]?.content || `Date: {{current_date}}
+    // 1. Find digital document by exact ID first
+    let digitalDoc = null;
+    try {
+      const dRes = await ddb.send(new GetCommand({
+        TableName: COMPANY_TABLES.digitalDocs,
+        Key: { tenantId, id: docId },
+      }));
+      if (dRes.Item) digitalDoc = dRes.Item;
+    } catch (_e) {}
 
-To,
-{{employee_name}} ({{employee_code}})
-{{designation}} - {{department}}
+    // 2. If not found by exact ID (e.g. Mobile App passes slug like "doc-appointment"),
+    //    match against the tenant's digitalDocs repository by employee + document type/name
+    if (!digitalDoc) {
+      try {
+        const allDigitalDocs = await getTenantItems(COMPANY_TABLES.digitalDocs, tenantId);
+        if (allDigitalDocs && allDigitalDocs.length > 0) {
+          const slugAliases = (MOBILE_DOC_SLUG_ALIASES[docId] || []).map((s) => s.toLowerCase());
+          const wfName = (workflowItem?.name || "").toLowerCase().trim();
+          const rawSlug = docId.toLowerCase().replace(/^doc-/, "").replace(/[-_]/g, " ").trim();
 
-Subject: Official Document Confirmation
+          const matchesType = (d) => {
+            const dName = (d.name || "").toLowerCase().trim();
+            const dType = (d.documentType || "").toLowerCase().trim();
+            if (d.id === docId) return true;
+            if (slugAliases.some((a) => dName === a || dType === a || dName.includes(a) || a.includes(dName))) return true;
+            if (wfName && (dName === wfName || dType === wfName)) return true;
+            if (rawSlug && (dName.includes(rawSlug) || dType.includes(rawSlug))) return true;
+            return false;
+          };
 
-This document confirms the official records of {{employee_name}} at {{company_name}}.
+          const matchesEmp = (d) =>
+            employeeId &&
+            (d.employeeId === employeeId ||
+              d.employeeCode === employeeId ||
+              (d.employeeName && d.employeeName.toLowerCase() === String(employeeId).toLowerCase()));
 
-For {{company_name}}
-{{authorized_signatory_name}}
-{{authorized_signatory_designation}}`;
+          // Prefer doc issued specifically to this employee, otherwise latest template of this type
+          digitalDoc =
+            allDigitalDocs.find((d) => matchesEmp(d) && matchesType(d)) ||
+            allDigitalDocs.find((d) => matchesType(d)) ||
+            null;
+        }
+      } catch (_e) {}
+    }
 
-    const rawSubject = customSubject || workflowItem?.documentSubject || DEFAULT_BACKEND_DOC_TEMPLATES[docId]?.subject || workflowItem?.name || "Official Document Letter";
+    const targetEmpId = employeeId || digitalDoc?.employeeId;
+    const employee =
+      (targetEmpId &&
+        (employees || []).find((e) => e.id === targetEmpId || e.empCode === targetEmpId || e.name === targetEmpId)) ||
+      (digitalDoc?.employeeCode && (employees || []).find((e) => e.empCode === digitalDoc.employeeCode)) ||
+      (digitalDoc
+        ? {
+            id: digitalDoc.employeeId,
+            name: digitalDoc.employeeName,
+            empCode: digitalDoc.employeeCode,
+            designation: digitalDoc.designation,
+            department: digitalDoc.department,
+            email: digitalDoc.employeeEmail,
+          }
+        : null) ||
+      employees?.[0] || {
+        name: "Aditya Sharma",
+        empCode: "SW-1002",
+        designation: "Senior Software Engineer",
+        department: "Engineering",
+        basic: 65000,
+        doj: "01-Jul-2024",
+      };
+
+    const lh = digitalDoc?.letterhead || {
+      enabled: true,
+      style: docAssetItem?.letterheadDataUrl ? "uploaded" : "modern",
+      showLogo: true,
+      companyName: company?.name || company?.legalName || employee?.companyName || "SWIFT Technologies Pvt. Ltd.",
+      address: company?.address || "Tower B, Silicon Heights, OMR, Chennai - 600096",
+      email: company?.email || "hr@creatonshr.com",
+      phone: company?.phone || "+91 44 2876 5400",
+      website: company?.website || "www.creatonshr.com",
+    };
+
+    const ft = digitalDoc?.footer || {
+      enabled: true,
+      style: docAssetItem?.footerDataUrl ? "uploaded" : "standard",
+      showPageNumbers: true,
+      showConfidentialNotice: true,
+      confidentialText: "STRICTLY CONFIDENTIAL • FOR AUTHORIZED RECIPIENT ONLY",
+    };
+
+    const effectiveCompany = {
+      ...company,
+      name: lh?.companyName || company?.name || company?.legalName || employee?.companyName || "SWIFT Technologies Pvt. Ltd.",
+      address: lh?.address || company?.address || "Tower B, Silicon Heights, OMR, Chennai - 600096",
+      email: lh?.email || company?.email || "hr@creatonshr.com",
+      phone: lh?.phone || company?.phone || "+91 44 2876 5400",
+    };
 
     const overrides = {};
     if (customSignatoryName) overrides["{{authorized_signatory_name}}"] = customSignatoryName;
     if (customSignatoryRole) overrides["{{authorized_signatory_designation}}"] = customSignatoryRole;
 
-    const finalSubject = renderDocumentTemplateText(rawSubject, employee, company, overrides);
-    const finalContent = renderDocumentTemplateText(rawTemplate, employee, company, overrides);
+    const rawHtmlSource = customContent
+      ? plainTextToHtml(customContent)
+      : digitalDoc?.contentHtml
+      ? digitalDoc.contentHtml
+      : plainTextToHtml(
+          workflowItem?.documentTemplate ||
+            DEFAULT_BACKEND_DOC_TEMPLATES[docId]?.content ||
+            `Date: {{current_date}}\n\nTo,\n{{employee_name}} ({{employee_code}})\n{{designation}} - {{department}}\n\nSubject: Official Document Confirmation\n\nThis document confirms the official records of {{employee_name}} at {{company_name}}.\n\nFor {{company_name}}\n{{authorized_signatory_name}}\n{{authorized_signatory_designation}}`
+        );
 
-    const docNameClean = (workflowItem?.name || docId).replace(/[^a-zA-Z0-9_-]/g, "_");
+    const rawTitle =
+      customSubject ||
+      digitalDoc?.name ||
+      workflowItem?.name ||
+      DEFAULT_BACKEND_DOC_TEMPLATES[docId]?.subject ||
+      workflowItem?.documentSubject ||
+      "Official Document";
+
+    const finalTitle = resolveOfficialDocTags(rawTitle, employee, effectiveCompany, overrides);
+    const resolvedHtml = resolveOfficialDocTags(rawHtmlSource, employee, effectiveCompany, overrides);
+
+    const defaultApprovers = [
+      {
+        id: "s-1",
+        category: "role",
+        roleType: "HR Manager",
+        approverRoleOrName: "HR Manager",
+        order: 1,
+        status: "pending",
+        requireSignature: true,
+      },
+      {
+        id: "s-2",
+        category: "role",
+        roleType: "Authorized Signatory",
+        approverRoleOrName: "Authorized Signatory",
+        order: 2,
+        status: "pending",
+        requireSignature: true,
+      },
+    ];
+
+    const effectiveApprovers =
+      Array.isArray(digitalDoc?.approvers) && digitalDoc.approvers.length > 0
+        ? digitalDoc.approvers
+        : defaultApprovers;
+
+    const s3Fetcher = async (url) => {
+      if (!url || typeof url !== "string" || !url.includes("amazonaws.com/")) return null;
+      const match = url.match(/amazonaws\.com\/(.+)$/);
+      if (!match) return null;
+      const key = decodeURIComponent(match[1]);
+      const s3Res = await s3.send(new GetObjectCommand({
+        Bucket: process.env.S3_BUCKET_NAME || "swift-hrms-uploads",
+        Key: key,
+      }));
+      const bytes = await s3Res.Body.transformToByteArray();
+      return Buffer.from(bytes);
+    };
+
+    const docNameClean = (digitalDoc?.name || workflowItem?.name || docId).replace(/[^a-zA-Z0-9_-]/g, "_");
     const empNameClean = (employee?.name || "Employee").replace(/[^a-zA-Z0-9_-]/g, "_");
     const filename = `${docNameClean}_${empNameClean}.pdf`;
+
+    const pdfRenderOpts = {
+      title: finalTitle,
+      html: resolvedHtml,
+      letterhead: lh,
+      footer: ft,
+      assets: docAssetItem,
+      company: effectiveCompany,
+      tableData: digitalDoc?.tableData || null,
+      approvers: effectiveApprovers,
+      employeeName: employee?.name || digitalDoc?.employeeName || "Employee Signature",
+      includeCompanySeal: digitalDoc ? digitalDoc.includeCompanySeal !== false : true,
+      docNumber: digitalDoc?.docNumber || "",
+      s3Fetcher,
+    };
+
+    // JSON mode for Mobile App: render PDF buffer, upload to S3 with Content-Disposition: attachment, and return S3 URL + base64
+    if ((q.format || b.format) === "json") {
+      const { PassThrough } = require("stream");
+      const pass = new PassThrough();
+      const chunks = [];
+      const bufferPromise = new Promise((resolve, reject) => {
+        pass.on("data", (c) => chunks.push(c));
+        pass.on("end", () => resolve(Buffer.concat(chunks)));
+        pass.on("error", reject);
+      });
+
+      await renderOfficialDocumentPdf(PDFDocument, pass, pdfRenderOpts);
+      const pdfBuffer = await bufferPromise;
+
+      let s3Url = "";
+      try {
+        await ensureS3Bucket();
+        const s3Key = `${tenantId}/official-documents/${Date.now()}_${filename}`;
+        await s3.send(
+          new PutObjectCommand({
+            Bucket: BUCKET_NAME,
+            Key: s3Key,
+            Body: pdfBuffer,
+            ContentType: "application/pdf",
+            ContentDisposition: `attachment; filename="${filename}"`,
+          })
+        );
+        s3Url = `https://${BUCKET_NAME}.s3.${region}.amazonaws.com/${s3Key}`;
+      } catch (s3Err) {
+        console.warn("[Documents PDF] S3 attachment upload warning:", s3Err.message);
+      }
+
+      return res.json({
+        success: true,
+        filename,
+        url: s3Url,
+        base64: pdfBuffer.toString("base64"),
+      });
+    }
 
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
 
-    // Create PDF Document
-    const doc = new PDFDocument({
-      size: "A4",
-      margins: { top: 50, bottom: 50, left: 55, right: 55 },
-    });
-
-    doc.pipe(res);
-
-    const compLegalName = company?.legalName || company?.name || "SWIFT HRMS ENTERPRISE";
-    const compAddr = company?.address || "Corporate Headquarters, Technology Park, India";
-
-    // Header Branding
-    doc.fillColor("#047857").fontSize(18).font("Helvetica-Bold").text(compLegalName, { align: "left" });
-    doc.fillColor("#4B5563").fontSize(9).font("Helvetica").text(compAddr, { align: "left" });
-    doc.moveDown(0.4);
-
-    // Decorative Separator Line
-    const currentY = doc.y;
-    doc.strokeColor("#10B981").lineWidth(2).moveTo(55, currentY).lineTo(540, currentY).stroke();
-    doc.moveDown(1.2);
-
-    // Document Title Banner
-    doc.fillColor("#111827").fontSize(14).font("Helvetica-Bold").text(finalSubject, { align: "center" });
-    doc.moveDown(1);
-
-    // Document Body Content Paragraphs
-    doc.fillColor("#1F2937").fontSize(10.5).font("Helvetica").lineGap(4);
-
-    const paragraphs = finalContent.split("\n\n");
-    for (const para of paragraphs) {
-      if (para.trim()) {
-        doc.text(para.trim(), { align: "justify", paragraphGap: 6 });
-      }
-    }
-
-    doc.moveDown(2);
-
-    // Official Verification Seal / Signatory Stamp Area
-    if (doc.y > 680) {
-      doc.addPage();
-    }
-
-    const sigY = Math.max(doc.y, 650);
-    doc.strokeColor("#E5E7EB").lineWidth(1).roundedRect(55, sigY - 10, 485, 75, 6).stroke();
-
-    doc.fillColor("#065F46").fontSize(9).font("Helvetica-Bold").text("OFFICIALLY ISSUED & DIGITALLY VERIFIED BY HR", 65, sigY);
-    doc.fillColor("#6B7280").fontSize(8).font("Helvetica").text(`Document Reference ID: SWIFT-DOC-${Date.now().toString(36).toUpperCase()}`, 65, sigY + 14);
-    doc.fillColor("#111827").fontSize(9.5).font("Helvetica-Bold").text(overrides["{{authorized_signatory_name}}"] || "Dr. K. Anand", 65, sigY + 30);
-    doc.fillColor("#4B5563").fontSize(8.5).font("Helvetica").text(overrides["{{authorized_signatory_designation}}"] || "Head of Human Resources & Operations", 65, sigY + 44);
-
-    doc.fillColor("#059669").fontSize(9).font("Helvetica-Bold").text("✓ DIGITALLY SIGNED", 410, sigY + 25, { align: "right" });
-    doc.fillColor("#9CA3AF").fontSize(7.5).font("Helvetica").text("SwiftHR Enterprise Vault", 410, sigY + 39, { align: "right" });
-
-    doc.end();
+    await renderOfficialDocumentPdf(PDFDocument, res, pdfRenderOpts);
   } catch (err) {
     console.error("[Documents PDF] Error generating document PDF:", err);
     if (!res.headersSent) {
@@ -6760,6 +7510,757 @@ For {{company_name}}
 
 app.get("/api/documents/download-pdf", handleGenerateDocumentPDF);
 app.post("/api/documents/generate-pdf", handleGenerateDocumentPDF);
+
+// ==========================================
+// ENTERPRISE DIGITAL DOCUMENTS & KYC VERIFICATION ENGINE
+// ==========================================
+
+// 1. Fetch All Digital Documents for a Tenant
+app.get("/api/documents/digital", async (req, res) => {
+  try {
+    const tenantId = req.query.tenantId || req.headers["x-tenant-id"] || "superadmin";
+    const docs = await getTenantItems(COMPANY_TABLES.digitalDocs, tenantId);
+    const normalized = (docs || []).map((d) => ({
+      ...d,
+      status: d.status === "DRAFT" ? "DRAFT" : "APPROVED",
+    }));
+    normalized.sort((a, b) => new Date(b.updatedAt || b.createdAt || 0).getTime() - new Date(a.updatedAt || a.createdAt || 0).getTime());
+    res.json({ success: true, documents: normalized });
+  } catch (err) {
+    console.error("[Digital Docs] Error fetching docs:", err);
+    res.status(500).json({ error: "Failed to fetch digital documents: " + err.message });
+  }
+});
+
+// 2. Save / Create a Digital Document
+app.post("/api/documents/digital", async (req, res) => {
+  try {
+    const tenantId = req.body.tenantId || req.headers["x-tenant-id"] || "superadmin";
+    const docData = req.body.document;
+    if (!docData || !docData.id) {
+      return res.status(400).json({ error: "Valid document payload with id is required" });
+    }
+
+    const item = {
+      ...docData,
+      status: docData.status === "DRAFT" ? "DRAFT" : "APPROVED",
+      tenantId,
+      updatedAt: new Date().toISOString(),
+    };
+
+    await ddb.send(new PutCommand({
+      TableName: COMPANY_TABLES.digitalDocs,
+      Item: item,
+    }));
+
+    // If an Appointment Letter template was just saved (and is not a draft), automatically dispatch it
+    // to any existing 100%-onboarded employees who were waiting for an Appointment Letter template to be configured
+    const nameLower = String(item.name || "").toLowerCase();
+    const typeLower = String(item.documentType || "").toLowerCase();
+    const isApptTemplate =
+      item.status !== "DRAFT" &&
+      (nameLower.includes("appointment") ||
+        typeLower.includes("appointment") ||
+        item.id === "appointment_letter" ||
+        item.id === "doc-appointment");
+
+    if (isApptTemplate) {
+      getTenantItems(COMPANY_TABLES.employees, tenantId)
+        .then(async (emps) => {
+          for (const emp of emps || []) {
+            if (!emp.appointmentLetterSent && calculateBackendEmployeeOnboarding(emp).isComplete) {
+              console.log(
+                `[Digital Docs] Appointment Letter template configured — auto-dispatching to 100%-onboarded employee ${emp.name} (${emp.empCode})`
+              );
+              await autoDispatchAppointmentLetterToEmailAndApp(tenantId, emp).catch((e) =>
+                console.warn(`[Digital Docs] Auto-dispatch error for ${emp.name}:`, e.message)
+              );
+            }
+          }
+        })
+        .catch(() => {});
+    }
+
+    res.json({ success: true, document: item });
+  } catch (err) {
+    console.error("[Digital Docs] Error saving doc:", err);
+    res.status(500).json({ error: "Failed to save digital document: " + err.message });
+  }
+});
+
+// 3. Update a Digital Document
+app.put("/api/documents/digital/:id", async (req, res) => {
+  try {
+    const tenantId = req.body.tenantId || req.query.tenantId || req.headers["x-tenant-id"] || "superadmin";
+    const docId = req.params.id;
+    const updates = req.body.updates || {};
+
+    const existingRes = await ddb.send(new GetCommand({
+      TableName: COMPANY_TABLES.digitalDocs,
+      Key: { tenantId, id: docId },
+    }));
+
+    if (!existingRes.Item) {
+      return res.status(404).json({ error: "Document not found" });
+    }
+
+    const updated = {
+      ...existingRes.Item,
+      ...updates,
+      updatedAt: new Date().toISOString(),
+    };
+
+    await ddb.send(new PutCommand({
+      TableName: COMPANY_TABLES.digitalDocs,
+      Item: updated,
+    }));
+
+    res.json({ success: true, document: updated });
+  } catch (err) {
+    console.error("[Digital Docs] Error updating doc:", err);
+    res.status(500).json({ error: "Failed to update digital document: " + err.message });
+  }
+});
+
+// 4. Act on Approval Step (Approve / Forward / Reject)
+app.post("/api/documents/digital/:id/act-on-step", async (req, res) => {
+  try {
+    const tenantId = req.body.tenantId || req.headers["x-tenant-id"] || "superadmin";
+    const docId = req.params.id;
+    const { stepId, action, comment, forwardTo, actorName, actorRole } = req.body;
+
+    const existingRes = await ddb.send(new GetCommand({
+      TableName: COMPANY_TABLES.digitalDocs,
+      Key: { tenantId, id: docId },
+    }));
+
+    if (!existingRes.Item) {
+      return res.status(404).json({ error: "Document not found" });
+    }
+
+    const doc = existingRes.Item;
+    const nowISO = new Date().toISOString();
+    const nowFormatted = new Date().toLocaleString("en-IN", {
+      day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"
+    });
+
+    let updatedApprovers = Array.isArray(doc.approvers) ? [...doc.approvers] : [];
+    let nextStatus = doc.status;
+
+    if (action === "reject") {
+      updatedApprovers = updatedApprovers.map(s => s.id === stepId ? { ...s, status: "REJECTED", actionAt: nowFormatted, comment } : s);
+      nextStatus = "REJECTED";
+    } else if (action === "forward") {
+      updatedApprovers = updatedApprovers.map(s => {
+        if (s.id === stepId) {
+          return {
+            ...s,
+            status: "FORWARDED",
+            actionAt: nowFormatted,
+            comment: comment || `Forwarded to ${forwardTo?.name || 'next reviewer'}`,
+            forwardedTo: forwardTo,
+          };
+        }
+        return s;
+      });
+      if (forwardTo) {
+        updatedApprovers.push({
+          id: `step-${Date.now()}`,
+          name: forwardTo.name,
+          role: forwardTo.role || "Reviewer",
+          status: "PENDING",
+          permission: "can_approve",
+          embedSignature: true,
+        });
+      }
+      nextStatus = "PARTIALLY_APPROVED";
+    } else {
+      updatedApprovers = updatedApprovers.map(s => s.id === stepId ? { ...s, status: "APPROVED", actionAt: nowFormatted, comment } : s);
+      const allApproved = updatedApprovers.every(s => s.status === "APPROVED" || s.status === "SKIPPED");
+      nextStatus = allApproved ? "COMPLETED" : "PARTIALLY_APPROVED";
+    }
+
+    const auditLog = {
+      id: `log-${Date.now()}`,
+      timestamp: nowFormatted,
+      actor: actorName || "HR Admin",
+      actorRole: actorRole || "Admin",
+      action: action === "reject" ? "Step Rejected" : action === "forward" ? "Step Forwarded" : "Step Approved",
+      details: `${actorName || 'User'} marked step as ${action.toUpperCase()}${comment ? `: "${comment}"` : ""}`,
+      type: "approval",
+    };
+
+    const updatedDoc = {
+      ...doc,
+      approvers: updatedApprovers,
+      status: nextStatus,
+      auditLogs: [auditLog, ...(doc.auditLogs || [])],
+      updatedAt: nowISO,
+    };
+
+    await ddb.send(new PutCommand({
+      TableName: COMPANY_TABLES.digitalDocs,
+      Item: updatedDoc,
+    }));
+
+    res.json({ success: true, document: updatedDoc });
+  } catch (err) {
+    console.error("[Digital Docs] Error in act-on-step:", err);
+    res.status(500).json({ error: "Failed to act on step: " + err.message });
+  }
+});
+
+// 5. Delete a Digital Document
+app.delete("/api/documents/digital/:id", async (req, res) => {
+  try {
+    const tenantId = req.query.tenantId || req.body.tenantId || req.headers["x-tenant-id"] || "superadmin";
+    const docId = req.params.id;
+
+    await ddb.send(new DeleteCommand({
+      TableName: COMPANY_TABLES.digitalDocs,
+      Key: { tenantId, id: docId },
+    }));
+
+    res.json({ success: true, message: "Document deleted successfully" });
+  } catch (err) {
+    console.error("[Digital Docs] Error deleting doc:", err);
+    res.status(500).json({ error: "Failed to delete document: " + err.message });
+  }
+});
+
+// 5b. Manually Send Digital Document to Single or Multiple Employees via Email & Mobile App
+app.post("/api/documents/digital/send-to-employees", async (req, res) => {
+  try {
+    const body = req.body || {};
+    const tenantId = body.tenantId || req.headers["x-tenant-id"] || "superadmin";
+    const {
+      docId,
+      employeeIds = [],
+      channel = "both", // "email" | "app" | "both"
+      customSubject = "",
+      customMessage = "",
+      actorName = "HR Admin",
+      documentPayload = null,
+    } = body;
+
+    if (!docId && !documentPayload) {
+      return res.status(400).json({ error: "Missing docId or documentPayload" });
+    }
+    if (!Array.isArray(employeeIds) || employeeIds.length === 0) {
+      return res.status(400).json({ error: "Please select at least one employee" });
+    }
+
+    const [docRes, employees, configList, docAssetsList, existingReqs] = await Promise.all([
+      docId
+        ? ddb.send(new GetCommand({ TableName: COMPANY_TABLES.digitalDocs, Key: { tenantId, id: docId } }))
+        : Promise.resolve({ Item: null }),
+      getTenantItems(COMPANY_TABLES.employees, tenantId),
+      getTenantItems(COMPANY_TABLES.config, tenantId),
+      getTenantItems(COMPANY_TABLES.docAssets, tenantId),
+      getTenantItems(COMPANY_TABLES.docRequests, tenantId),
+    ]);
+
+    const digitalDoc = docRes.Item || documentPayload;
+    if (!digitalDoc) {
+      return res.status(404).json({ error: "Document template not found" });
+    }
+
+    const company = configList?.[0] || {};
+    const docAssetItem = docAssetsList?.[0] || {};
+    const PDFDocument = require("pdfkit");
+    const { PassThrough } = require("stream");
+
+    const lh = digitalDoc.letterhead || {
+      enabled: true,
+      style: docAssetItem?.letterheadDataUrl ? "uploaded" : "modern",
+      showLogo: true,
+      companyName: company?.name || company?.legalName || "SWIFT Technologies Pvt. Ltd.",
+      address: company?.address || "Tower B, Silicon Heights, OMR, Chennai - 600096",
+      email: company?.email || "hr@creatonshr.com",
+      phone: company?.phone || "+91 44 2876 5400",
+      website: company?.website || "www.creatonshr.com",
+    };
+
+    const ft = digitalDoc.footer || {
+      enabled: true,
+      style: docAssetItem?.footerDataUrl ? "uploaded" : "standard",
+      showPageNumbers: true,
+      showConfidentialNotice: true,
+      confidentialText: "STRICTLY CONFIDENTIAL • FOR AUTHORIZED RECIPIENT ONLY",
+    };
+
+    const effectiveCompany = {
+      ...company,
+      name: lh?.companyName || company?.name || company?.legalName || "SWIFT Technologies Pvt. Ltd.",
+      address: lh?.address || company?.address || "Tower B, Silicon Heights, OMR, Chennai - 600096",
+      email: lh?.email || company?.email || "hr@creatonshr.com",
+      phone: lh?.phone || company?.phone || "+91 44 2876 5400",
+    };
+
+    const defaultApprovers = [
+      {
+        id: "s-1",
+        category: "role",
+        roleType: "HR Manager",
+        approverRoleOrName: "HR Manager",
+        order: 1,
+        status: "APPROVED",
+        requireSignature: true,
+      },
+      {
+        id: "s-2",
+        category: "role",
+        roleType: "Authorized Signatory",
+        approverRoleOrName: "Authorized Signatory",
+        order: 2,
+        status: "APPROVED",
+        requireSignature: true,
+      },
+    ];
+
+    const effectiveApprovers =
+      Array.isArray(digitalDoc.approvers) && digitalDoc.approvers.length > 0
+        ? digitalDoc.approvers
+        : defaultApprovers;
+
+    const s3Fetcher = async (url) => {
+      if (!url || typeof url !== "string" || !url.includes("amazonaws.com/")) return null;
+      const match = url.match(/amazonaws\.com\/(.+)$/);
+      if (!match) return null;
+      const key = decodeURIComponent(match[1]);
+      const s3Res = await s3.send(
+        new GetObjectCommand({
+          Bucket: process.env.S3_BUCKET_NAME || "swift-hrms-uploads",
+          Key: key,
+        })
+      );
+      const bytes = await s3Res.Body.transformToByteArray();
+      return Buffer.from(bytes);
+    };
+
+    const stripHtmlToPlain = (html) => {
+      if (!html) return "";
+      return String(html)
+        .replace(/<br\s*\/?>/gi, "\n")
+        .replace(/<\/p>/gi, "\n\n")
+        .replace(/<\/h[1-6]>/gi, "\n\n")
+        .replace(/<\/li>/gi, "\n")
+        .replace(/<li[^>]*>/gi, "• ")
+        .replace(/<[^>]+>/g, "")
+        .replace(/&nbsp;/g, " ")
+        .replace(/&amp;/g, "&")
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
+    };
+
+    const escapeHtml = (str) =>
+      String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+
+    const nowISO = new Date().toISOString();
+    const nowFormatted = new Date().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+    const results = [];
+    let emailSentCount = 0;
+    let appSentCount = 0;
+
+    await ensureS3Bucket();
+
+    for (const empId of employeeIds) {
+      const emp = (employees || []).find(
+        (e) => e.id === empId || e.empCode === empId || (e.email && e.email === empId)
+      );
+      if (!emp) {
+        results.push({ employeeId: empId, success: false, error: "Employee not found" });
+        continue;
+      }
+
+      const rawTitle = customSubject || digitalDoc.name || "Official Document";
+      const finalTitle = resolveOfficialDocTags(rawTitle, emp, effectiveCompany, {});
+      const rawHtml =
+        digitalDoc.contentHtml ||
+        `<p>Date: {{current_date}}</p><p>Dear {{employee_name}},</p><p>Please find your official ${digitalDoc.name || "Document"} from {{company_name}}.</p>`;
+      const resolvedHtml = resolveOfficialDocTags(rawHtml, emp, effectiveCompany, {});
+      const resolvedPlainText = stripHtmlToPlain(resolvedHtml);
+
+      const docNameClean = (digitalDoc.name || "Document").replace(/[^a-zA-Z0-9_-]/g, "_");
+      const empNameClean = (emp.name || "Employee").replace(/[^a-zA-Z0-9_-]/g, "_");
+      const filename = `${docNameClean}_${empNameClean}.pdf`;
+
+      // Render Personalized Official PDF Buffer
+      const pass = new PassThrough();
+      const chunks = [];
+      const bufferPromise = new Promise((resolve, reject) => {
+        pass.on("data", (c) => chunks.push(c));
+        pass.on("end", () => resolve(Buffer.concat(chunks)));
+        pass.on("error", reject);
+      });
+
+      await renderOfficialDocumentPdf(PDFDocument, pass, {
+        title: digitalDoc.name || finalTitle,
+        html: resolvedHtml,
+        letterhead: lh,
+        footer: ft,
+        assets: docAssetItem,
+        company: effectiveCompany,
+        tableData: digitalDoc.tableData || null,
+        approvers: effectiveApprovers,
+        employeeName: emp.name || "Employee Signature",
+        includeCompanySeal: digitalDoc.includeCompanySeal !== false,
+        docNumber: digitalDoc.docNumber || "",
+        s3Fetcher,
+      });
+      const pdfBuffer = await bufferPromise;
+
+      // Upload personalized PDF to S3
+      let s3Url = "";
+      try {
+        const s3Key = `${tenantId}/official-documents/${Date.now()}_${filename}`;
+        await s3.send(
+          new PutObjectCommand({
+            Bucket: BUCKET_NAME,
+            Key: s3Key,
+            Body: pdfBuffer,
+            ContentType: "application/pdf",
+            ContentDisposition: `attachment; filename="${filename}"`,
+          })
+        );
+        s3Url = `https://${BUCKET_NAME}.s3.${region}.amazonaws.com/${s3Key}`;
+      } catch (s3Err) {
+        console.warn("[Digital Docs Send] S3 upload warning:", s3Err.message);
+      }
+
+      let emailDelivered = false;
+      let emailError = null;
+      let appDelivered = false;
+
+      // 1. Send via Email with PDF Attachment
+      if ((channel === "email" || channel === "both") && emp.email) {
+        const safeComp = escapeHtml(effectiveCompany.name || "Company HR");
+        const safeEmpName = escapeHtml(emp.name || "Employee");
+        const safeDocName = escapeHtml(digitalDoc.name || "Official Document");
+        const emailSubject =
+          customSubject && customSubject.trim()
+            ? resolveOfficialDocTags(customSubject.trim(), emp, effectiveCompany, {})
+            : `${digitalDoc.name || "Official Document"} - ${effectiveCompany.name || "HR Department"}`;
+
+        const htmlBody = `
+          <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 640px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; background-color: #ffffff;">
+            <div style="background: linear-gradient(135deg, #065f46, #047857); padding: 24px; color: #ffffff;">
+              <h2 style="margin: 0; font-size: 20px;">${safeComp}</h2>
+              <p style="margin: 4px 0 0; font-size: 13px; opacity: 0.9;">Official HR Document Dispatch · Ref: ${escapeHtml(digitalDoc.docNumber || "OFFICIAL")}</p>
+            </div>
+            <div style="padding: 24px; color: #1e293b; line-height: 1.6;">
+              <p style="margin-top: 0;">Dear <strong>${safeEmpName}</strong>,</p>
+              <p>Please find attached your official <strong>${safeDocName}</strong> issued by <strong>${safeComp}</strong>.</p>
+              ${
+                customMessage && customMessage.trim()
+                  ? `<div style="background-color: #f8fafc; border-left: 4px solid #059669; padding: 12px 16px; margin: 16px 0; border-radius: 6px; font-size: 13.5px; color: #334155;">
+                      <strong>Message from HR:</strong><br/>${escapeHtml(customMessage.trim()).replace(/\n/g, "<br/>")}
+                    </div>`
+                  : ""
+              }
+              <p style="font-size: 13px; color: #475569;">The official signed PDF document is attached to this email${
+                channel === "both" ? " and is also available in your Employee Mobile App under the <strong>Documents</strong> section for viewing and direct download" : ""
+              }.</p>
+              ${
+                s3Url
+                  ? `<div style="margin: 20px 0;">
+                      <a href="${s3Url}" style="display: inline-block; background-color: #059669; color: #ffffff; text-decoration: none; padding: 10px 18px; border-radius: 8px; font-weight: 600; font-size: 13px;">📥 Download Official PDF</a>
+                    </div>`
+                  : ""
+              }
+              <p style="margin-bottom: 0; font-size: 13px; color: #64748b;">Warm regards,<br/><strong>${escapeHtml(actorName)}</strong><br/>${safeComp}</p>
+            </div>
+          </div>
+        `;
+
+        try {
+          await emailTransporter.sendMail({
+            from: `"${effectiveCompany.name || "SwiftHR"}" <${process.env.SMTP_USER || "no-reply@swifthr.shop"}>`,
+            to: emp.email,
+            subject: emailSubject,
+            html: htmlBody,
+            attachments: [
+              {
+                filename,
+                content: pdfBuffer,
+                contentType: "application/pdf",
+              },
+            ],
+          });
+          emailDelivered = true;
+          emailSentCount++;
+        } catch (mailErr) {
+          console.error(`[Digital Docs Send] Email failed for ${emp.email}:`, mailErr.message);
+          emailError = mailErr.message;
+        }
+      }
+
+      // 2. Send to Employee Mobile App (create/update issued document record in docRequests + Notice)
+      if (channel === "app" || channel === "both") {
+        try {
+          // Remove any previous admin-issued copy of the exact same digitalDocId for this employee to prevent duplicates
+          const prevIssued = (existingReqs || []).filter(
+            (r) =>
+              r.issuedByAdmin &&
+              (r.employeeId === emp.id || r.employeeId === emp.empCode) &&
+              (r.digitalDocId === digitalDoc.id || r.letterKey === digitalDoc.id)
+          );
+          for (const oldItem of prevIssued) {
+            await ddb
+              .send(
+                new DeleteCommand({
+                  TableName: COMPANY_TABLES.docRequests,
+                  Key: { tenantId, id: oldItem.id },
+                })
+              )
+              .catch(() => {});
+          }
+
+          const issuedReqId = `doc-sent-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+          const issuedDocRecord = {
+            tenantId,
+            id: issuedReqId,
+            employeeId: emp.id,
+            employeeCode: emp.empCode || "",
+            employeeName: emp.name,
+            employeeEmail: emp.email || "",
+            department: emp.department || "",
+            designation: emp.designation || "",
+            digitalDocId: digitalDoc.id,
+            letterKey: digitalDoc.id,
+            letterTitle: digitalDoc.name || "Official Document",
+            category: digitalDoc.category || "Official Document",
+            docNumber: digitalDoc.docNumber || `DOC-${Date.now().toString().slice(-4)}`,
+            note: customMessage || `Issued & sent by ${actorName}`,
+            requestedOn: nowISO.slice(0, 10),
+            sentAt: nowISO,
+            sentBy: actorName,
+            sentChannel: channel,
+            issuedByAdmin: true,
+            canBeDownloaded: digitalDoc.canBeDownloaded !== false,
+            status: "approved",
+            currentStep: 0,
+            steps: [
+              {
+                role: actorName,
+                approver: actorName,
+                status: "approved",
+                date: nowISO.slice(0, 10),
+                comment: customMessage || "Issued & sent directly by HR Admin",
+              },
+            ],
+            templateBody: resolvedPlainText,
+            contentHtml: resolvedHtml,
+            pdfUrl: s3Url,
+          };
+
+          await ddb.send(
+            new PutCommand({
+              TableName: COMPANY_TABLES.docRequests,
+              Item: issuedDocRecord,
+            })
+          );
+
+          await createCompanyNotice(tenantId, {
+            title: `📄 New Document Received: ${digitalDoc.name}`,
+            content: `HR (${actorName}) has sent your personalized "${digitalDoc.name}"${
+              customMessage ? ` — "${customMessage}"` : ""
+            }. Open the Documents section in your mobile app to view and download the official PDF.`,
+            category: "Update",
+            pinned: false,
+            targetEmployeeIds: [emp.id],
+          });
+
+          appDelivered = true;
+          appSentCount++;
+        } catch (appErr) {
+          console.error(`[Digital Docs Send] App delivery failed for ${emp.name}:`, appErr.message);
+        }
+      }
+
+      results.push({
+        employeeId: emp.id,
+        employeeName: emp.name,
+        employeeCode: emp.empCode,
+        employeeEmail: emp.email,
+        emailDelivered,
+        emailError,
+        appDelivered,
+        pdfUrl: s3Url,
+      });
+    }
+
+    // Update the DigitalDocument audit trail & dispatched history
+    const recipientSummary = results.map((r) => `${r.employeeName} (${r.employeeCode || r.employeeId})`).join(", ");
+    const channelLabel =
+      channel === "both" ? "Email & Mobile App" : channel === "email" ? "Email Only" : "Mobile App Only";
+    const newAuditLog = {
+      id: `log-${Date.now()}`,
+      timestamp: nowFormatted,
+      actor: actorName,
+      actorRole: "HR Admin",
+      action: `Sent to ${results.length} Employee(s)`,
+      details: `Dispatched via ${channelLabel} to: ${recipientSummary}`,
+      type: "sent",
+    };
+
+    const updatedDoc = {
+      ...digitalDoc,
+      tenantId,
+      sentAt: nowISO,
+      lastDispatchedCount: results.length,
+      lastDispatchedChannel: channel,
+      auditLogs: [newAuditLog, ...(digitalDoc.auditLogs || [])],
+      updatedAt: nowISO,
+    };
+
+    await ddb.send(
+      new PutCommand({
+        TableName: COMPANY_TABLES.digitalDocs,
+        Item: updatedDoc,
+      })
+    );
+
+    return res.json({
+      success: true,
+      totalSelected: employeeIds.length,
+      emailSentCount,
+      appSentCount,
+      results,
+      document: updatedDoc,
+    });
+  } catch (err) {
+    console.error("[Digital Docs Send] Error sending document to employees:", err);
+    return res.status(500).json({ error: "Failed to send document to employees: " + err.message });
+  }
+});
+
+// 6. Fetch Documents for a Specific Employee (Employee Mobile / Self-Service App)
+app.get("/api/documents/employee/:employeeId", async (req, res) => {
+  try {
+    const tenantId = req.query.tenantId || req.headers["x-tenant-id"] || "superadmin";
+    const employeeId = req.params.employeeId;
+
+    const allDocs = await getTenantItems(COMPANY_TABLES.digitalDocs, tenantId);
+    const empDocs = allDocs.filter(d => 
+      d.employeeId === employeeId || 
+      d.employeeCode === employeeId || 
+      (d.employeeCode && employeeId && d.employeeCode.toLowerCase() === employeeId.toLowerCase())
+    );
+
+    res.json({ success: true, documents: empDocs });
+  } catch (err) {
+    console.error("[Digital Docs] Error fetching employee docs:", err);
+    res.status(500).json({ error: "Failed to fetch employee documents: " + err.message });
+  }
+});
+
+// 7. Live KYC Uploads Across All Employees
+app.get("/api/documents/kyc-pending", async (req, res) => {
+  try {
+    const tenantId = req.query.tenantId || req.headers["x-tenant-id"] || "superadmin";
+    const employees = await getTenantItems(COMPANY_TABLES.employees, tenantId);
+
+    const kycList = [];
+    for (const emp of employees) {
+      const uploads = Array.isArray(emp.documentsUploaded) ? emp.documentsUploaded : [];
+      for (const upload of uploads) {
+        kycList.push({
+          id: upload.id || `${emp.id}-${upload.type || 'doc'}`,
+          employeeId: emp.id,
+          employeeName: emp.name || "Employee",
+          employeeCode: emp.empCode || emp.code || "EMP",
+          department: emp.department || "General",
+          designation: emp.designation || "Staff",
+          branch: emp.branch || "Main Office",
+          avatarUrl: emp.avatarUrl || emp.avatar,
+          type: upload.type || upload.name || "KYC Document",
+          category: upload.category || "Identity Verification",
+          fileName: upload.fileName || upload.name || "Document.pdf",
+          fileUrl: upload.url || upload.fileUrl || upload.fileData || "",
+          uploadedAt: upload.uploadedAt || upload.date || emp.updatedAt || new Date().toISOString(),
+          status: upload.status || (emp.verificationStatus === "VERIFIED" ? "VERIFIED" : "PENDING"),
+          notes: upload.notes || "",
+        });
+      }
+    }
+
+    res.json({ success: true, kycDocuments: kycList });
+  } catch (err) {
+    console.error("[Digital Docs] Error fetching KYC docs:", err);
+    res.status(500).json({ error: "Failed to fetch KYC documents: " + err.message });
+  }
+});
+
+// 8. Verify or Reject an Employee KYC Document
+app.post("/api/documents/kyc/verify", async (req, res) => {
+  try {
+    const tenantId = req.body.tenantId || req.headers["x-tenant-id"] || "superadmin";
+    const { employeeId, documentId, status, rejectionReason, verifiedBy } = req.body;
+
+    if (!employeeId || !status) {
+      return res.status(400).json({ error: "employeeId and status ('VERIFIED' or 'REJECTED') are required" });
+    }
+
+    const empRes = await ddb.send(new GetCommand({
+      TableName: COMPANY_TABLES.employees,
+      Key: { tenantId, id: employeeId },
+    }));
+
+    if (!empRes.Item) {
+      return res.status(404).json({ error: "Employee not found" });
+    }
+
+    const employee = empRes.Item;
+    let uploads = Array.isArray(employee.documentsUploaded) ? [...employee.documentsUploaded] : [];
+
+    uploads = uploads.map(doc => {
+      if (doc.id === documentId || doc.type === documentId || doc.name === documentId) {
+        return {
+          ...doc,
+          status,
+          verifiedAt: new Date().toISOString(),
+          verifiedBy: verifiedBy || "HR Admin",
+          rejectionReason: status === "REJECTED" ? rejectionReason : undefined,
+        };
+      }
+      return doc;
+    });
+
+    const allVerified = uploads.length > 0 && uploads.every(u => u.status === "VERIFIED");
+
+    const updatedEmployee = {
+      ...employee,
+      documentsUploaded: uploads,
+      verificationStatus: allVerified ? "VERIFIED" : status === "REJECTED" ? "REJECTED" : employee.verificationStatus || "PENDING",
+      updatedAt: new Date().toISOString(),
+    };
+
+    await ddb.send(new PutCommand({
+      TableName: COMPANY_TABLES.employees,
+      Item: updatedEmployee,
+    }));
+
+    if (!updatedEmployee.appointmentLetterSent && calculateBackendEmployeeOnboarding(updatedEmployee).isComplete) {
+      console.log(`[KYC Verify] Employee ${updatedEmployee.name} (${updatedEmployee.empCode}) reached 100% onboarding! Auto-dispatching Appointment Letter to Email & Mobile App...`);
+      autoDispatchAppointmentLetterToEmailAndApp(tenantId, updatedEmployee).catch((err) =>
+        console.error(`[KYC Verify] Auto Appointment Letter dispatch error:`, err.message)
+      );
+    }
+
+    res.json({ success: true, employee: updatedEmployee });
+  } catch (err) {
+    console.error("[Digital Docs] Error verifying KYC doc:", err);
+    res.status(500).json({ error: "Failed to verify KYC document: " + err.message });
+  }
+});
 
 // ==========================================
 // AUTOMATED 10:00 PM MISSED CHECKOUT & EMAIL SCHEDULER
