@@ -5,7 +5,7 @@ const PDFDocument = require("pdfkit");
 const { DynamoDBClient, CreateTableCommand, DescribeTableCommand } = require("@aws-sdk/client-dynamodb");
 const { DynamoDBDocumentClient, ScanCommand, PutCommand, DeleteCommand, GetCommand, QueryCommand, UpdateCommand } = require("@aws-sdk/lib-dynamodb");
 const { S3Client, PutObjectCommand, GetObjectCommand, HeadBucketCommand, CreateBucketCommand } = require("@aws-sdk/client-s3");
-const { RekognitionClient, IndexFacesCommand, SearchFacesByImageCommand, CreateCollectionCommand, DescribeCollectionCommand } = require("@aws-sdk/client-rekognition");
+const { RekognitionClient, IndexFacesCommand, SearchFacesByImageCommand, CompareFacesCommand, DeleteFacesCommand, CreateCollectionCommand, DescribeCollectionCommand } = require("@aws-sdk/client-rekognition");
 const OpenAI = require("openai");
 const { WebSocketServer } = require("ws");
 
@@ -1398,6 +1398,46 @@ app.post("/api/requests/act", async (req, res) => {
       }
     }
 
+    // If final approved and category is attendance / regularization: update attendance record in DynamoDB
+    if (updatedItem.status === "Approved" && (updatedItem.category === "attendance" || updatedItem.category === "att-regularization" || updatedItem.workflowId?.includes("missing-punch") || updatedItem.workflowId?.includes("att-"))) {
+      try {
+        const attDate = updatedItem.date || updatedItem.metadata?.date || updatedItem.metadata?.punchDate || now.slice(0, 10);
+        const attId = `att-${updatedItem.employeeId}-${attDate}`;
+        let existingRec = {};
+        try {
+          const existingAtt = await ddb.send(new GetCommand({
+            TableName: COMPANY_TABLES.attendance,
+            Key: { tenantId, id: attId },
+          }));
+          if (existingAtt?.Item) existingRec = existingAtt.Item;
+        } catch (_) {}
+
+        const updatedAttendanceRecord = {
+          ...existingRec,
+          id: attId,
+          tenantId,
+          employeeId: updatedItem.employeeId,
+          employeeName: updatedItem.employeeName || existingRec.employeeName,
+          empCode: updatedItem.empCode || existingRec.empCode,
+          department: updatedItem.department || existingRec.department,
+          date: attDate,
+          status: updatedItem.metadata?.status || updatedItem.metadata?.targetStatus || "present",
+          checkIn: updatedItem.metadata?.checkIn || existingRec.checkIn,
+          checkOut: updatedItem.metadata?.checkOut || existingRec.checkOut,
+          clockIn: updatedItem.metadata?.checkIn || existingRec.clockIn,
+          clockOut: updatedItem.metadata?.checkOut || existingRec.clockOut,
+          regularized: true,
+          regularizedBy: actorName || "Admin",
+          regularizedReason: `Approved Request: ${updatedItem.workflowName || updatedItem.type || "Attendance Regularization"}${comment ? ": " + comment : ""}`,
+          updatedAt: now,
+        };
+        await ddb.send(new PutCommand({ TableName: COMPANY_TABLES.attendance, Item: updatedAttendanceRecord }));
+        console.log(`[Attendance Approved] Updated attendance for ${updatedItem.employeeName} on ${attDate}`);
+      } catch (attErr) {
+        console.warn("[Attendance Auto-Approve Error]:", attErr.message);
+      }
+    }
+
     // If approved or rejected and category is team_group: update group status and broadcast
     if ((updatedItem.category === "team_group" || updatedItem.category === "group") && updatedItem.metadata?.groupId) {
       try {
@@ -1577,10 +1617,20 @@ app.get("/api/payroll/download-payslip", async (req, res) => {
       deductions = p.computed.deductions || {};
     } else {
       const wd = company.workingDaysPerMonth || 26;
-      const userLogs = attendance.filter((a) => (a.employeeId === employee?.id || a.employeeName === employee?.name) && a.date && a.date.startsWith(monthStr));
-      const presentDays = userLogs.filter((a) => a.status === "present").length;
-      const halfDays = userLogs.filter((a) => a.status === "half-day").length;
-      const leaveDays = userLogs.filter((a) => a.status === "leave").length;
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const userLogs = attendance.filter((a) => (a.employeeId === employee?.id || (employee?.empCode && a.empCode === employee.empCode) || (a.employeeName && employee?.name && a.employeeName.trim().toLowerCase() === employee.name.trim().toLowerCase())) && a.date && a.date.startsWith(monthStr));
+      const isMissedOut = (a) => Boolean(a.isMissedCheckout || (a.clockOut === "22:00" && (a.isAutoClosed || a.autoCloseReason)) || ((a.checkIn || a.clockIn) && !(a.checkOut || a.clockOut) && a.date < todayStr && !a.regularized));
+      const presentDays = userLogs.filter((a) => {
+        const s = (a.status || "").toLowerCase().trim();
+        if (isMissedOut(a)) return false;
+        return s === "present" || s === "late" || s === "on-time" || s === "grace" || s === "within-grace";
+      }).length;
+      const halfDays = userLogs.filter((a) => {
+        const s = (a.status || "").toLowerCase().trim();
+        if (isMissedOut(a)) return s !== "late" && !(Number(a.lateBy) > 0);
+        return s === "half-day" || s === "half_day" || s === "halfday";
+      }).length;
+      const leaveDays = userLogs.filter((a) => (a.status || "").toLowerCase().trim() === "leave" && a.leaveType !== "LOP" && !a.isExcused).length;
       daysWorked = presentDays + halfDays * 0.5 + leaveDays;
       const prorateFactor = wd > 0 ? daysWorked / wd : 1;
 
@@ -2467,6 +2517,56 @@ app.post("/api/leaves/act", async (req, res) => {
 
     await ddb.send(new PutCommand({ TableName: COMPANY_TABLES.leaves, Item: updatedLeaveReq }));
 
+    // Deduct leave balance from employee record upon approval
+    if (updatedLeaveReq.status === "Approved" && leaveReq.status !== "Approved") {
+      const typeStr = String(leaveReq.type || "").toUpperCase();
+      if (!typeStr.includes("LOP") && !typeStr.includes("LOSS") && !typeStr.includes("PERMISSION") && !typeStr.includes("SHORT")) {
+        let leaveKey = "CL";
+        if (typeStr.includes("SICK") || typeStr.includes("SL")) {
+          leaveKey = "SL";
+        } else if (typeStr.includes("EARNED") || typeStr.includes("EL")) {
+          leaveKey = "EL";
+        } else if (typeStr.includes("CASUAL") || typeStr.includes("CL")) {
+          leaveKey = "CL";
+        } else if (typeStr.includes("(") && typeStr.includes(")")) {
+          const match = typeStr.match(/\(([^)]+)\)/);
+          if (match) leaveKey = match[1].trim().toUpperCase();
+        }
+
+        const numDays = parseFloat(String(leaveReq.days || "1").replace(/[^\d.]/g, "")) || 1;
+        const targetEmpId = leaveReq.employeeId;
+
+        if (targetEmpId && numDays > 0) {
+          try {
+            const empRes = await ddb.send(new GetCommand({
+              TableName: COMPANY_TABLES.employees,
+              Key: { tenantId, id: targetEmpId },
+            }));
+            const emp = empRes.Item;
+            if (emp) {
+              const currentBal = emp.leaveBalances?.[leaveKey] ?? (leaveKey === "CL" ? 12 : leaveKey === "SL" ? 8 : 15);
+              const newBal = Math.max(0, currentBal - numDays);
+              const updatedEmp = {
+                ...emp,
+                leaveBalances: {
+                  ...(emp.leaveBalances || {}),
+                  [leaveKey]: newBal,
+                },
+                updatedAt: now,
+              };
+              await ddb.send(new PutCommand({
+                TableName: COMPANY_TABLES.employees,
+                Item: updatedEmp,
+              }));
+              console.log(`[Leave Approval] Deducted ${numDays} ${leaveKey} for ${emp.name} (${targetEmpId}). New balance: ${newBal}`);
+            }
+          } catch (empErr) {
+            console.warn("[Leave Approval] Failed to deduct employee leave balance:", empErr.message);
+          }
+        }
+      }
+    }
+
     // Generate real-time notice for the employee
     await createCompanyNotice(tenantId, {
       title: updatedLeaveReq.status === "Approved" ? "Leave / Permission Request Approved" : updatedLeaveReq.status === "Rejected" ? "Leave / Permission Request Rejected" : "Leave Approval Progressed",
@@ -2984,7 +3084,21 @@ app.post("/api/companies/mutate", async (req, res) => {
 
   // Debug log for attendance mutations
   if (table === 'attendance') {
-    console.log(`[Mutate] attendance => id=${item.id}, empId=${item.employeeId}, date=${item.date}, clockIn=${item.clockIn || item.checkIn}, clockOut=${item.clockOut || item.checkOut}`);
+    console.log(`[Mutate] attendance => id=${item.id}, empId=${item.employeeId}, date=${item.date}, clockIn=${item.clockIn || item.checkIn}, clockOut=${item.clockOut || item.checkOut}, isRestDayWork=${item.isRestDayWork}`);
+  }
+
+  // Pre-mutation validation for Rest Day Work Attendance authorization
+  if (table === 'attendance' && item.isRestDayWork && (item.clockIn || item.checkIn) && item.tenantId && item.employeeId) {
+    try {
+      const allEmployees = await getTenantItems(COMPANY_TABLES.employees, item.tenantId);
+      const targetEmp = allEmployees.find(e => e.id === item.employeeId || e.empCode === item.employeeId || (item.empCode && e.empCode === item.empCode));
+      if (targetEmp && targetEmp.allowRestDayWorkAttendance === false) {
+        console.warn(`[Mutate attendance] Blocked punch: ${targetEmp.name} (${item.employeeId}) is restricted from rest-day attendance.`);
+        return res.status(400).json({ error: "Attendance Restricted: Rest-day attendance is not enabled for this employee by administrator." });
+      }
+    } catch (restErr) {
+      console.warn("[Mutate attendance] Error checking rest day authorization:", restErr.message);
+    }
   }
 
   // Pre-mutation validation for leaves & permissions table
@@ -3072,6 +3186,55 @@ app.post("/api/companies/mutate", async (req, res) => {
 
   try {
     await ddb.send(new PutCommand({ TableName: tableName, Item: item }));
+
+    // If leave record was mutated to 'Approved', deduct leave balance from employee
+    if (table === 'leaves' && item.status === 'Approved' && item.employeeId && item.tenantId) {
+      try {
+        const typeStr = String(item.type || "").toUpperCase();
+        if (!typeStr.includes("LOP") && !typeStr.includes("LOSS") && !typeStr.includes("PERMISSION") && !typeStr.includes("SHORT")) {
+          let leaveKey = "CL";
+          if (typeStr.includes("SICK") || typeStr.includes("SL")) {
+            leaveKey = "SL";
+          } else if (typeStr.includes("EARNED") || typeStr.includes("EL")) {
+            leaveKey = "EL";
+          } else if (typeStr.includes("CASUAL") || typeStr.includes("CL")) {
+            leaveKey = "CL";
+          } else if (typeStr.includes("(") && typeStr.includes(")")) {
+            const match = typeStr.match(/\(([^)]+)\)/);
+            if (match) leaveKey = match[1].trim().toUpperCase();
+          }
+
+          const numDays = parseFloat(String(item.days || "1").replace(/[^\d.]/g, "")) || 1;
+          if (numDays > 0) {
+            const empRes = await ddb.send(new GetCommand({
+              TableName: COMPANY_TABLES.employees,
+              Key: { tenantId: item.tenantId, id: item.employeeId },
+            }));
+            const emp = empRes.Item;
+            if (emp) {
+              const currentBal = emp.leaveBalances?.[leaveKey] ?? (leaveKey === "CL" ? 12 : leaveKey === "SL" ? 8 : 15);
+              const newBal = Math.max(0, currentBal - numDays);
+              const updatedEmp = {
+                ...emp,
+                leaveBalances: {
+                  ...(emp.leaveBalances || {}),
+                  [leaveKey]: newBal,
+                },
+                updatedAt: new Date().toISOString(),
+              };
+              await ddb.send(new PutCommand({
+                TableName: COMPANY_TABLES.employees,
+                Item: updatedEmp,
+              }));
+              console.log(`[Mutate Leave Approved] Deducted ${numDays} ${leaveKey} for ${emp.name} (${item.employeeId}). New balance: ${newBal}`);
+            }
+          }
+        }
+      } catch (empErr) {
+        console.warn("[Mutate Leave Approved] Failed to deduct employee leave balance:", empErr.message);
+      }
+    }
+
     if (table === 'attendance') {
       console.log(`[Mutate] attendance SAVED successfully: ${item.id}`);
     }
@@ -3448,56 +3611,179 @@ app.post("/api/companies/face-verify", async (req, res) => {
     const base64Body = photoDataUrl.split(";base64,").pop();
     const buffer = Buffer.from(base64Body, "base64");
 
-    const searchCommand = new SearchFacesByImageCommand({
-      CollectionId: collectionId,
-      Image: { Bytes: buffer },
-      MaxFaces: 1,
-      FaceMatchThreshold: 85,
-    });
+    // Helper to get image buffer from URL or base64
+    const getImageBuffer = async (photoUrl) => {
+      if (!photoUrl) return null;
+      if (photoUrl.startsWith("data:")) {
+        const b64 = photoUrl.split(";base64,").pop();
+        return Buffer.from(b64, "base64");
+      }
+      if (photoUrl.includes("amazonaws.com/")) {
+        const key = photoUrl.split(".amazonaws.com/").pop();
+        if (key) {
+          try {
+            const s3Obj = await s3.send(new GetObjectCommand({
+              Bucket: BUCKET_NAME || "swift-hrms-uploads",
+              Key: decodeURIComponent(key)
+            }));
+            const byteArray = await s3Obj.Body.transformToByteArray();
+            return Buffer.from(byteArray);
+          } catch (_s3Err) {}
+        }
+      }
+      try {
+        const fetchRes = await fetch(photoUrl);
+        if (fetchRes.ok) {
+          const arrBuf = await fetchRes.arrayBuffer();
+          return Buffer.from(arrBuf);
+        }
+      } catch (_fetchErr) {}
+      return null;
+    };
 
-    const matchRes = await rekognition.send(searchCommand);
-    const matches = matchRes.FaceMatches || [];
-
-    if (matches.length > 0 && matches[0].Face && matches[0].Face.ExternalImageId) {
-      const matchedEmpId = matches[0].Face.ExternalImageId;
-      if (employeeId && matchedEmpId !== employeeId) {
-        // Double-check if employeeId and matchedEmpId refer to the same employee (id vs empCode)
-        let isSameEmployee = false;
-        try {
+    // -------------------------------------------------------------
+    // Strategy A: 1-to-1 Verification when target employee is pre-selected
+    // -------------------------------------------------------------
+    if (employeeId) {
+      let targetEmployee = null;
+      try {
+        const getRes = await ddb.send(new GetCommand({
+          TableName: COMPANY_TABLES.employees,
+          Key: { tenantId, id: employeeId }
+        }));
+        if (getRes.Item) {
+          targetEmployee = getRes.Item;
+        } else {
           const scanRes = await ddb.send(new ScanCommand({
             TableName: COMPANY_TABLES.employees,
             FilterExpression: "tenantId = :tid AND (id = :eid OR empCode = :eid OR code = :eid)",
             ExpressionAttributeValues: { ":tid": tenantId, ":eid": employeeId }
           }));
           if (scanRes.Items && scanRes.Items.length > 0) {
-            const empItem = scanRes.Items[0];
-            if (empItem.id === matchedEmpId || empItem.empCode === matchedEmpId || empItem.code === matchedEmpId) {
-              isSameEmployee = true;
+            targetEmployee = scanRes.Items[0];
+          }
+        }
+      } catch (lookupErr) {
+        console.warn("[FaceVerify] Employee lookup warning:", lookupErr.message);
+      }
+
+      // 1. Direct 1-to-1 CompareFaces against enrolled profile photo
+      if (targetEmployee && targetEmployee.photoDataUrl) {
+        try {
+          const profileBuffer = await getImageBuffer(targetEmployee.photoDataUrl);
+          if (profileBuffer) {
+            const compareCommand = new CompareFacesCommand({
+              SourceImage: { Bytes: buffer },
+              TargetImage: { Bytes: profileBuffer },
+              SimilarityThreshold: 70,
+            });
+            const compRes = await rekognition.send(compareCommand);
+            const compMatches = compRes.FaceMatches || [];
+            if (compMatches.length > 0 && compMatches[0].Similarity >= 70) {
+              const matchedSim = compMatches[0].Similarity;
+              console.log(`[FaceVerify] 1-to-1 CompareFaces MATCH: ${targetEmployee.name} (${targetEmployee.id}) at ${matchedSim.toFixed(1)}%`);
+              return res.json({
+                success: true,
+                employeeId: targetEmployee.id,
+                similarity: matchedSim,
+                url: s3Url,
+              });
             }
           }
-        } catch (_dbLookupErr) { }
+        } catch (compErr) {
+          console.warn("[FaceVerify] CompareFaces check warning:", compErr.message);
+        }
+      }
 
-        if (!isSameEmployee) {
+      // 2. Collection search with top 10 matches (FaceMatchThreshold: 70)
+      const searchCommand = new SearchFacesByImageCommand({
+        CollectionId: collectionId,
+        Image: { Bytes: buffer },
+        MaxFaces: 10,
+        FaceMatchThreshold: 70,
+      });
+      const matchRes = await rekognition.send(searchCommand);
+      const matches = matchRes.FaceMatches || [];
+
+      // Check if target employee is among the matches
+      const matchedRecord = matches.find(m => {
+        const ext = m.Face?.ExternalImageId;
+        return ext && (
+          ext === employeeId ||
+          (targetEmployee && (ext === targetEmployee.id || ext === targetEmployee.empCode || ext === targetEmployee.code))
+        );
+      });
+
+      if (matchedRecord) {
+        console.log(`[FaceVerify] Collection match found for ${targetEmployee ? targetEmployee.name : employeeId} at ${matchedRecord.Similarity.toFixed(1)}%`);
+        return res.json({
+          success: true,
+          employeeId: targetEmployee ? targetEmployee.id : employeeId,
+          similarity: matchedRecord.Similarity,
+          url: s3Url,
+        });
+      }
+
+      // If no match for target employee
+      if (matches.length > 0 && matches[0].Face?.ExternalImageId) {
+        return res.json({
+          success: false,
+          reason: `Facial mismatch: Captured face does not match selected employee "${targetEmployee?.name || employeeId}". Please ensure good lighting and look directly into the camera.`,
+          similarity: matches[0].Similarity,
+        });
+      }
+
+      return res.json({
+        success: false,
+        reason: `Biometric verification failed: Captured face did not match ${targetEmployee?.name || 'selected employee'}'s registered profile. Please look directly into the camera.`,
+      });
+    }
+
+    // -------------------------------------------------------------
+    // Strategy B: 1-to-N Walk-up Verification (no employee pre-selected)
+    // -------------------------------------------------------------
+    const searchCommand = new SearchFacesByImageCommand({
+      CollectionId: collectionId,
+      Image: { Bytes: buffer },
+      MaxFaces: 10,
+      FaceMatchThreshold: 70,
+    });
+
+    const matchRes = await rekognition.send(searchCommand);
+    const matches = matchRes.FaceMatches || [];
+
+    if (matches.length > 0) {
+      // Fetch active employees for this tenant
+      let activeEmployees = [];
+      try {
+        const empScan = await ddb.send(new ScanCommand({
+          TableName: COMPANY_TABLES.employees,
+          FilterExpression: "tenantId = :tid",
+          ExpressionAttributeValues: { ":tid": tenantId }
+        }));
+        activeEmployees = empScan.Items || [];
+      } catch (_empErr) {}
+
+      for (const match of matches) {
+        const extId = match.Face?.ExternalImageId;
+        if (!extId) continue;
+        const matchedEmp = activeEmployees.find(e => e.id === extId || e.empCode === extId || e.code === extId);
+        if (matchedEmp) {
+          console.log(`[FaceVerify] 1-to-N Walk-up match: ${matchedEmp.name} (${matchedEmp.id}) at ${match.Similarity.toFixed(1)}%`);
           return res.json({
-            success: false,
-            reason: `Facial mismatch: Captured face matches employee "${matchedEmpId}", not the selected employee.`,
-            matchedEmployeeId: matchedEmpId,
-            similarity: matches[0].Similarity,
+            success: true,
+            employeeId: matchedEmp.id,
+            similarity: match.Similarity,
+            url: s3Url,
           });
         }
       }
-      return res.json({
-        success: true,
-        employeeId: matchedEmpId,
-        similarity: matches[0].Similarity,
-        url: s3Url,
-      });
-    } else {
-      return res.json({
-        success: false,
-        reason: "No registered matching face found in AWS Rekognition collection. Please ensure your face is registered in your employee profile.",
-      });
     }
+
+    return res.json({
+      success: false,
+      reason: "No registered matching face found in active employee directory. Please select your name or contact HR to enroll your biometric profile.",
+    });
   } catch (error) {
     console.warn("[FaceVerify] Error:", error.name, error.message);
     if (
@@ -3811,6 +4097,103 @@ async function processAndSavePunch({ tenantId, employeeId, timestamp, state, pun
     restDayApprovedHours: existingRec?.restDayApprovedHours ?? (restDayWorkStatus === "approved" ? hoursWorked : 0),
     updatedAt: new Date().toISOString(),
   };
+
+  // Evaluate Late Punch Deductions & Restrictions if enabled in company config
+  try {
+    const cfgRes = await ddb.send(new GetCommand({
+      TableName: COMPANY_TABLES.config,
+      Key: { tenantId, id: "config" },
+    }));
+    const compCfg = cfgRes.Item || {};
+    if (compCfg.latePunchControlEnabled && checkIn && !isRestDayWork && updatedAttendanceRecord.status !== "leave") {
+      const shiftStartStr = emp?.shiftStart || compCfg.shifts?.[0]?.start || "09:00";
+      const graceRaw = emp?.graceTime || compCfg.shifts?.[0]?.graceTime || "15";
+      const graceMins = graceRaw === "always" ? 9999 : (parseInt(String(graceRaw), 10) || 0);
+      const [sH, sM] = shiftStartStr.split(":").map(Number);
+      const [pH, pM] = checkIn.split(":").map(Number);
+      const startTotal = (sH || 9) * 60 + (sM || 0);
+      const punchTotal = (pH || 0) * 60 + (pM || 0);
+
+      if (punchTotal > startTotal + graceMins) {
+        const lateMinutes = punchTotal - startTotal;
+        updatedAttendanceRecord.lateBy = lateMinutes;
+        updatedAttendanceRecord.punctuality = "late";
+
+        const ym = dateStr.slice(0, 7);
+        const [attScan, leaveScan] = await Promise.all([
+          ddb.send(new QueryCommand({
+            TableName: COMPANY_TABLES.attendance,
+            KeyConditionExpression: "tenantId = :t",
+            ExpressionAttributeValues: { ":t": tenantId },
+          })),
+          ddb.send(new QueryCommand({
+            TableName: COMPANY_TABLES.leaves,
+            KeyConditionExpression: "tenantId = :t",
+            ExpressionAttributeValues: { ":t": tenantId },
+          })),
+        ]);
+
+        const empMonthAtt = (attScan.Items || [])
+          .filter((a) => (a.employeeId === matchedEmpId || (matchedEmpCode && a.empCode === matchedEmpCode)) && a.date && a.date.startsWith(ym) && a.date < dateStr)
+          .sort((a, b) => a.date.localeCompare(b.date));
+
+        let runningLateDaysCount = 0;
+        let runningLateMinutesTotal = 0;
+        let permAllowance = ((compCfg.permissionTypes || [{ maxHours: 2, paid: true }]).filter((p) => p.paid !== false).reduce((acc, p) => acc + (Number(p.maxHours) || 2) * 60, 0));
+
+        const maxDays = Math.max(0, Number(compCfg.maxLateDaysPerMonth ?? 5));
+        const maxMins = Math.round(Math.max(0, Number(compCfg.maxLateHoursPerMonth ?? 3)) * 60);
+        const mode = compCfg.lateLimitType === "hours" ? "hours" : "days";
+
+        for (const prev of empMonthAtt) {
+          const prevLate = Number(prev.lateBy) || 0;
+          if (prevLate <= 0) continue;
+          const prevTotal = runningLateMinutesTotal;
+          runningLateDaysCount += 1;
+          runningLateMinutesTotal += prevLate;
+          const prevBreached = mode === "days" ? runningLateDaysCount > maxDays : runningLateMinutesTotal > maxMins;
+          if (prevBreached && compCfg.latePermissionDeductionEnabled) {
+            const excess = mode === "days" ? prevLate : (prevTotal < maxMins ? runningLateMinutesTotal - maxMins : prevLate);
+            if (permAllowance >= excess) permAllowance -= excess;
+            else if (!compCfg.lateHalfDayConversionEnabled) permAllowance = 0;
+          }
+        }
+
+        const prevMinutesBeforeToday = runningLateMinutesTotal;
+        runningLateDaysCount += 1;
+        runningLateMinutesTotal += lateMinutes;
+        const isBreached = mode === "days" ? runningLateDaysCount > maxDays : runningLateMinutesTotal > maxMins;
+
+        if (isBreached) {
+          const excessMinutesToDeduct = mode === "days"
+            ? lateMinutes
+            : (prevMinutesBeforeToday < maxMins ? runningLateMinutesTotal - maxMins : lateMinutes);
+
+          if (compCfg.latePermissionDeductionEnabled && permAllowance >= excessMinutesToDeduct) {
+            updatedAttendanceRecord.status = "present";
+            updatedAttendanceRecord.paidDayCredit = 1.0;
+            updatedAttendanceRecord.latePenaltyApplied = "permission_deducted";
+            updatedAttendanceRecord.permissionMinutesDeducted = excessMinutesToDeduct;
+          } else if (compCfg.lateHalfDayConversionEnabled) {
+            updatedAttendanceRecord.status = "half_day";
+            updatedAttendanceRecord.paidDayCredit = 0.5;
+            updatedAttendanceRecord.latePenaltyApplied = "half_day_converted";
+            updatedAttendanceRecord.originalStatus = "late";
+          } else if (compCfg.latePermissionDeductionEnabled) {
+            updatedAttendanceRecord.status = "present";
+            updatedAttendanceRecord.paidDayCredit = 1.0;
+            updatedAttendanceRecord.latePenaltyApplied = permAllowance > 0 ? "permission_deducted" : "uncovered_excess";
+            updatedAttendanceRecord.permissionMinutesDeducted = Math.max(0, permAllowance);
+          }
+        } else {
+          updatedAttendanceRecord.status = "late";
+          updatedAttendanceRecord.paidDayCredit = 1.0;
+        }
+      }
+    }
+  } catch (lateEvalErr) {
+    console.warn("[LatePunch Ingestion] Evaluation warning:", lateEvalErr.message);
+  }
 
   await ddb.send(new PutCommand({
     TableName: COMPANY_TABLES.attendance,
@@ -5082,6 +5465,15 @@ app.post("/api/companies/login", async (req, res) => {
 
     const searchKey = identifier.toLowerCase();
 
+    // Fetch tenants upfront for tenant resolution across admin and kiosk logins
+    let tenants = [];
+    try {
+      const tenantScan = await ddb.send(new ScanCommand({ TableName: TABLES.tenants }));
+      tenants = tenantScan.Items || [];
+    } catch (_tErr) {
+      console.warn("[Login] Tenants scan warning:", _tErr.message);
+    }
+
     // 1. Check demo tenant admin login
     if ((identifier === "admin@demo" || identifier === "admin@creatonshr.com") && (password === "demo123" || password === "password123")) {
       const demoTenant = {
@@ -5100,6 +5492,57 @@ app.post("/api/companies/login", async (req, res) => {
         memberships: [{ tenant_id: "demo-tenant-1", role: "owner", tenant: demoTenant }]
       });
     }
+
+    // 3b. Check DynamoDB company config for custom Common Attendance Portal logins
+    try {
+      const cfgScanRes = await ddb.send(new ScanCommand({ TableName: COMPANY_TABLES.config }));
+      const allConfigs = cfgScanRes.Items || [];
+      const matchedCfg = allConfigs.find(c => {
+        const portalEnabled = c.commonPortalEnabled || c.commonPortal?.enabled;
+        const portalUser = String(c.commonPortalUsername || c.commonPortal?.username || "").toLowerCase().trim();
+        const portalPass = String(c.commonPortalPassword || c.commonPortal?.password || "").trim();
+        return portalEnabled && portalUser && portalUser === searchKey && portalPass === password;
+      });
+
+      if (matchedCfg) {
+        const tenantId = matchedCfg.tenantId || "demo-tenant-1";
+        const empTenant = tenants.find(t => t.id === tenantId);
+        const tenantInfo = empTenant ? {
+          id: empTenant.id,
+          name: empTenant.name,
+          slug: empTenant.slug,
+          legal_name: empTenant.legalName || empTenant.name,
+          address: empTenant.address || null,
+          gstin: empTenant.gstin || null,
+          plan: empTenant.plan,
+          status: empTenant.status,
+          created_at: empTenant.createdAt
+        } : {
+          id: tenantId,
+          name: matchedCfg.name || "CreatonsHR",
+          slug: "company",
+          plan: "growth",
+          status: "active",
+          created_at: new Date().toISOString()
+        };
+
+        return res.json({
+          user: {
+            id: `kiosk-${tenantId}`,
+            email: identifier,
+            name: matchedCfg.commonPortal?.portalTitle || `${tenantInfo.name} Kiosk`,
+            roleId: "role-kiosk",
+            roleName: "Common Attendance Kiosk",
+            isKiosk: true,
+            isEmployeeLogin: true
+          },
+          memberships: [{ tenant_id: tenantId, role: "employee", tenant: tenantInfo }]
+        });
+      }
+    } catch (cfgErr) {
+      console.warn("[Login] Config scan warning:", cfgErr.message);
+    }
+
 
     // 1b. Check Common Attendance Kiosk login (Demo or default credentials)
     if (
@@ -5253,8 +5696,6 @@ app.post("/api/companies/login", async (req, res) => {
     }
 
     // 3. Check DynamoDB tenants table (tenant admin login)
-    const scanRes = await ddb.send(new ScanCommand({ TableName: TABLES.tenants }));
-    const tenants = scanRes.Items || [];
     const matchedTenant = tenants.find(t => t.adminEmail && t.adminEmail.toLowerCase() === searchKey && t.adminPassword === password);
 
     if (matchedTenant) {
@@ -5274,56 +5715,6 @@ app.post("/api/companies/login", async (req, res) => {
         user: { id: `user-${matchedTenant.id}`, email: identifier, name: matchedTenant.name },
         memberships: [{ tenant_id: matchedTenant.id, role: "owner", tenant: tenantInfo }]
       });
-    }
-
-    // 3b. Check DynamoDB company config for custom Common Attendance Portal logins
-    try {
-      const cfgScanRes = await ddb.send(new ScanCommand({ TableName: COMPANY_TABLES.config }));
-      const allConfigs = cfgScanRes.Items || [];
-      const matchedCfg = allConfigs.find(c => {
-        const portalEnabled = c.commonPortalEnabled || c.commonPortal?.enabled;
-        const portalUser = String(c.commonPortalUsername || c.commonPortal?.username || "").toLowerCase().trim();
-        const portalPass = String(c.commonPortalPassword || c.commonPortal?.password || "").trim();
-        return portalEnabled && portalUser && portalUser === searchKey && portalPass === password;
-      });
-
-      if (matchedCfg) {
-        const tenantId = matchedCfg.tenantId || "demo-tenant-1";
-        const empTenant = tenants.find(t => t.id === tenantId);
-        const tenantInfo = empTenant ? {
-          id: empTenant.id,
-          name: empTenant.name,
-          slug: empTenant.slug,
-          legal_name: empTenant.legalName || empTenant.name,
-          address: empTenant.address || null,
-          gstin: empTenant.gstin || null,
-          plan: empTenant.plan,
-          status: empTenant.status,
-          created_at: empTenant.createdAt
-        } : {
-          id: tenantId,
-          name: matchedCfg.name || "CreatonsHR",
-          slug: "company",
-          plan: "growth",
-          status: "active",
-          created_at: new Date().toISOString()
-        };
-
-        return res.json({
-          user: {
-            id: `kiosk-${tenantId}`,
-            email: identifier,
-            name: matchedCfg.commonPortal?.portalTitle || `${tenantInfo.name} Kiosk`,
-            roleId: "role-kiosk",
-            roleName: "Common Attendance Kiosk",
-            isKiosk: true,
-            isEmployeeLogin: true
-          },
-          memberships: [{ tenant_id: tenantId, role: "employee", tenant: tenantInfo }]
-        });
-      }
-    } catch (cfgErr) {
-      console.warn("[Login] Config scan warning:", cfgErr.message);
     }
 
     // 4. Check DynamoDB employees table (employee code / work email login)
@@ -8522,11 +8913,130 @@ async function autoCloseMissedCheckouts() {
 
     lastAutoCloseDate = todayStr;
     console.log(`[Auto-Checkout Cron] Completed. Auto-closed ${updatedCount} record(s), sent ${emailsSent} daily attendance report email(s).`);
-    return { success: true, updatedCount, emailsSent, date: todayStr };
+
+    // Evaluate Consecutive AWOL rules across tenants
+    let awolFlaggedCount = 0;
+    let awolTerminatedCount = 0;
+    try {
+      const awolRes = await evaluateBackendAwol();
+      awolFlaggedCount = awolRes.flaggedCount || 0;
+      awolTerminatedCount = awolRes.terminatedCount || 0;
+    } catch (awolErr) {
+      console.warn("[AWOL Cron] Evaluation warning:", awolErr.message);
+    }
+
+    return { success: true, updatedCount, emailsSent, awolFlaggedCount, awolTerminatedCount, date: todayStr };
   } catch (err) {
     console.error(`[Auto-Checkout Cron] Error processing missed checkouts & emails:`, err);
     return { success: false, error: err.message };
   }
+}
+
+async function evaluateBackendAwol(targetTenantId) {
+  const now = new Date();
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const [attScan, empScan, confScan, leaveScan, holScan, rosterScan] = await Promise.all([
+    ddb.send(new ScanCommand({ TableName: COMPANY_TABLES.attendance })),
+    ddb.send(new ScanCommand({ TableName: COMPANY_TABLES.employees })),
+    ddb.send(new ScanCommand({ TableName: COMPANY_TABLES.config })),
+    ddb.send(new ScanCommand({ TableName: COMPANY_TABLES.leaves })),
+    ddb.send(new ScanCommand({ TableName: COMPANY_TABLES.holidays })),
+    ddb.send(new ScanCommand({ TableName: COMPANY_TABLES.roster })),
+  ]);
+
+  const configs = (confScan.Items || []).filter((c) => !targetTenantId || c.tenantId === targetTenantId);
+  const allEmployees = empScan.Items || [];
+  const allAtt = attScan.Items || [];
+  const allLeaves = leaveScan.Items || [];
+  const allHolidays = holScan.Items || [];
+  const allRoster = rosterScan.Items || [];
+
+  let flaggedCount = 0;
+  let terminatedCount = 0;
+
+  for (const conf of configs) {
+    if (!conf.awolControlEnabled || !conf.awolTerminationEnabled) continue;
+    const tid = conf.tenantId;
+    const limit = Math.max(1, Number(conf.awolDaysLimit) || 3);
+    const autoTerminate = Boolean(conf.awolAutoTerminate);
+
+    const tenantEmps = allEmployees.filter((e) => e.tenantId === tid && (!e.status || e.status === "active" || e.status === "notice_period" || e.status === "notice"));
+    const tenantAtt = allAtt.filter((a) => a.tenantId === tid);
+    const tenantLeaves = allLeaves.filter((l) => l.tenantId === tid && l.status === "approved");
+    const tenantHols = new Set(allHolidays.filter((h) => h.tenantId === tid).map((h) => h.date));
+    const tenantRoster = allRoster.filter((r) => r.tenantId === tid);
+
+    for (const emp of tenantEmps) {
+      let consecutiveAwolDays = 0;
+      const awolDates = [];
+      for (let i = 0; i < 45; i++) {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+        const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        if (emp.doj && dateStr < emp.doj) break;
+
+        // Skip Holidays & Week Offs
+        if (tenantHols.has(dateStr)) continue;
+        const rosterEntry = tenantRoster.find((r) => (r.employeeId === emp.id || r.employeeName === emp.name) && r.date === dateStr);
+        if (rosterEntry && (rosterEntry.shiftId === "off" || String(rosterEntry.shiftName || "").toLowerCase().includes("off"))) continue;
+        if (!rosterEntry && d.getDay() === 0) continue;
+
+        // Skip Approved Leaves (Paid Leave PL/LV or Informed Leave IL)
+        const hasLeave = tenantLeaves.some((l) => {
+          const matchEmp = l.employeeId === emp.id || (emp.empCode && l.empCode === emp.empCode);
+          const s = l.from || l.startDate || "";
+          const e = l.to || l.endDate || s;
+          return matchEmp && dateStr >= s && dateStr <= e;
+        });
+        if (hasLeave) break;
+
+        const rec = tenantAtt.find((a) => (a.employeeId === emp.id || (emp.empCode && a.empCode === emp.empCode)) && a.date === dateStr);
+        if (!rec) {
+          if (dateStr === todayStr) continue;
+          consecutiveAwolDays++;
+          awolDates.push(dateStr);
+          continue;
+        }
+        const st = String(rec.status || "").toLowerCase().trim();
+        const rem = String(rec.remarks || rec.note || "").toLowerCase();
+        if (st === "leave" || st === "on_leave" || st === "holiday" || st === "week_off" || st === "weekoff" || rem.includes("[informed lop]") || rem.includes("informed leave")) {
+          break;
+        }
+        if (st === "absent") {
+          consecutiveAwolDays++;
+          awolDates.push(dateStr);
+          continue;
+        }
+        break;
+      }
+
+      if (consecutiveAwolDays > limit) {
+        flaggedCount++;
+        const nowIso = new Date().toISOString();
+        const updatedEmp = {
+          ...emp,
+          awolWarningActive: true,
+          consecutiveAwolCount: consecutiveAwolDays,
+          ...(autoTerminate
+            ? {
+                status: "terminated",
+                statusDate: todayStr,
+                lastWorkingDate: awolDates[awolDates.length - 1] || todayStr,
+                terminationReason: "Auto-Terminated due to AWOL",
+                terminatedAt: nowIso,
+                statusNote: `Auto-Terminated due to AWOL (${consecutiveAwolDays} consecutive unauthorized absent days)`,
+                pendingAwolTermination: false,
+              }
+            : {
+                pendingAwolTermination: true,
+              }),
+          updatedAt: nowIso,
+        };
+        await ddb.send(new PutCommand({ TableName: COMPANY_TABLES.employees, Item: updatedEmp }));
+        if (autoTerminate) terminatedCount++;
+      }
+    }
+  }
+  return { success: true, flaggedCount, terminatedCount };
 }
 
 // Background Cron Scheduler (Runs every minute to check for 10:00 PM local time)
@@ -8549,6 +9059,15 @@ function startAutoCheckoutScheduler() {
 app.post("/api/attendance/auto-close-missed-checkouts", async (req, res) => {
   try {
     const result = await autoCloseMissedCheckouts();
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post("/api/attendance/evaluate-awol", async (req, res) => {
+  try {
+    const result = await evaluateBackendAwol(req.body?.tenantId || req.query?.tenantId);
     res.json(result);
   } catch (err) {
     res.status(500).json({ error: err.message });
