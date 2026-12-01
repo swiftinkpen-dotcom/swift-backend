@@ -82,7 +82,108 @@ app.use("/api/notifications", notificationRoutes);
 
 // WhatsApp Notification & Meta Template Engine (Wamosy)
 const whatsappRoutes = require("./routes/whatsappRoutes");
+const { sendAttendanceWhatsAppNotification } = whatsappRoutes;
 app.use("/api/whatsapp", whatsappRoutes);
+
+/**
+ * Helper: Automatically sends WhatsApp attendance confirmation (Wamosy template #55)
+ * to the employee whenever their attendance is registered in DynamoDB.
+ */
+async function triggerAttendanceWhatsAppForRecord({
+  tenantId,
+  item,
+  previousItem = null,
+  employee = null,
+  explicitEvent = null,
+  explicitTime = null,
+}) {
+  try {
+    if (!tenantId || !item || item.skipWhatsApp === true) return;
+
+    const prevIn = String(previousItem?.clockIn || previousItem?.checkIn || "").trim();
+    const prevOut = String(previousItem?.clockOut || previousItem?.checkOut || "").trim();
+    const nextIn = String(item.clockIn || item.checkIn || "").trim();
+    const nextOut = String(item.clockOut || item.checkOut || "").trim();
+    const prevStatus = String(previousItem?.status || "").trim().toLowerCase();
+    const nextStatus = String(item.status || "present").trim().toLowerCase();
+
+    let punchEvent = explicitEvent;
+    let punchTime = explicitTime;
+
+    if (!punchEvent) {
+      if (nextOut && nextOut !== prevOut) {
+        punchEvent = "CHECK_OUT";
+        punchTime = nextOut;
+      } else if (nextIn && nextIn !== prevIn) {
+        punchEvent = "CHECK_IN";
+        punchTime = nextIn;
+      } else if (
+        nextStatus &&
+        nextStatus !== "absent" &&
+        nextStatus !== "leave" &&
+        (!previousItem || (prevStatus !== nextStatus && (prevStatus === "" || prevStatus === "absent")))
+      ) {
+        punchEvent = "MANUAL";
+        punchTime = nextIn || nextOut || "";
+      } else {
+        // Non-punch update (e.g., OT approval, rest-day status, note edit) -> skip auto-WhatsApp
+        return;
+      }
+    }
+
+    // Resolve employee profile to get name and phone number
+    let targetEmp = employee;
+    if (!targetEmp && item.employeeId) {
+      try {
+        const empRes = await ddb.send(new GetCommand({
+          TableName: COMPANY_TABLES.employees,
+          Key: { tenantId, id: item.employeeId },
+        }));
+        targetEmp = empRes.Item || null;
+      } catch (_) {}
+    }
+    if (!targetEmp && (item.employeeId || item.empCode)) {
+      try {
+        const allEmps = await getTenantItems(COMPANY_TABLES.employees, tenantId);
+        const searchId = String(item.employeeId || "").trim().toLowerCase();
+        const searchCode = String(item.empCode || "").trim().toLowerCase();
+        targetEmp = allEmps.find((e) => {
+          const eid = String(e.id || "").trim().toLowerCase();
+          const ecode = String(e.empCode || e.code || "").trim().toLowerCase();
+          return (searchId && (eid === searchId || ecode === searchId)) || (searchCode && (ecode === searchCode || eid === searchCode));
+        }) || null;
+      } catch (_) {}
+    }
+
+    const empPhone =
+      targetEmp?.phone ||
+      targetEmp?.mobile ||
+      targetEmp?.whatsapp ||
+      targetEmp?.whatsappNumber ||
+      targetEmp?.contactNumber ||
+      item.phone ||
+      "";
+    const empName = targetEmp?.name || item.employeeName || "Employee";
+
+    if (!empPhone) {
+      console.log(`[WhatsApp Attendance] No phone number found for ${empName} (${item.employeeId}). Skipping WhatsApp.`);
+      return;
+    }
+
+    await sendAttendanceWhatsAppNotification({
+      tenantId,
+      employeeId: targetEmp?.id || item.employeeId,
+      employeeName: empName,
+      recipientPhone: empPhone,
+      date: item.date,
+      punchTime: punchTime || nextOut || nextIn,
+      status: item.status || "present",
+      punchEvent,
+    });
+  } catch (err) {
+    console.warn("[WhatsApp Attendance] Trigger helper warning:", err.message);
+  }
+}
 
 
 const PORT = process.env.PORT || 5000;
@@ -1433,6 +1534,14 @@ app.post("/api/requests/act", async (req, res) => {
         };
         await ddb.send(new PutCommand({ TableName: COMPANY_TABLES.attendance, Item: updatedAttendanceRecord }));
         console.log(`[Attendance Approved] Updated attendance for ${updatedItem.employeeName} on ${attDate}`);
+        // Auto-send WhatsApp attendance confirmation to employee
+        triggerAttendanceWhatsAppForRecord({
+          tenantId,
+          item: updatedAttendanceRecord,
+          previousItem: existingRec,
+          explicitEvent: "REGULARIZED",
+          explicitTime: updatedAttendanceRecord.checkOut || updatedAttendanceRecord.checkIn || "",
+        }).catch((waErr) => console.warn("[Attendance Approved WhatsApp] warning:", waErr.message));
       } catch (attErr) {
         console.warn("[Attendance Auto-Approve Error]:", attErr.message);
       }
@@ -3185,6 +3294,18 @@ app.post("/api/companies/mutate", async (req, res) => {
   }
 
   try {
+    // Capture previous attendance record before saving so we detect fresh Check-In / Check-Out punches
+    let prevAttendanceItem = null;
+    if (table === "attendance" && item.tenantId && item.id) {
+      try {
+        const prevRes = await ddb.send(new GetCommand({
+          TableName: COMPANY_TABLES.attendance,
+          Key: { tenantId: item.tenantId, id: item.id },
+        }));
+        prevAttendanceItem = prevRes.Item || null;
+      } catch (_) {}
+    }
+
     await ddb.send(new PutCommand({ TableName: tableName, Item: item }));
 
     // If leave record was mutated to 'Approved', deduct leave balance from employee
@@ -3237,6 +3358,12 @@ app.post("/api/companies/mutate", async (req, res) => {
 
     if (table === 'attendance') {
       console.log(`[Mutate] attendance SAVED successfully: ${item.id}`);
+      // Auto-send WhatsApp attendance confirmation (template #55) to employee (non-blocking)
+      triggerAttendanceWhatsAppForRecord({
+        tenantId: item.tenantId,
+        item,
+        previousItem: prevAttendanceItem,
+      }).catch((waErr) => console.warn("[Mutate Attendance WhatsApp] warning:", waErr.message));
     }
 
     // Automatically send Appointment Letter (Email + Mobile App) when employee profile reaches 100% onboarding completion
@@ -4199,6 +4326,22 @@ async function processAndSavePunch({ tenantId, employeeId, timestamp, state, pun
     TableName: COMPANY_TABLES.attendance,
     Item: updatedAttendanceRecord,
   }));
+
+  // Auto-send WhatsApp attendance confirmation for real-time biometric punches (within 24h to avoid historical dump spam)
+  const punchAgeMs = Math.abs(Date.now() - dateObj.getTime());
+  if (punchAgeMs <= 24 * 60 * 60 * 1000) {
+    const bioEvent = isCheckOutState || (existingRec?.checkIn && updatedAttendanceRecord.checkOut === timeStr)
+      ? "CHECK_OUT"
+      : "CHECK_IN";
+    triggerAttendanceWhatsAppForRecord({
+      tenantId,
+      item: updatedAttendanceRecord,
+      previousItem: existingRec,
+      employee: emp,
+      explicitEvent: bioEvent,
+      explicitTime: timeStr,
+    }).catch((waErr) => console.warn("[ADMS Attendance WhatsApp] warning:", waErr.message));
+  }
 
   // 4. Save raw immutable biometric log entry for audit trail
   try {

@@ -8,6 +8,8 @@ const {
   QueryCommand,
   ScanCommand,
 } = require("./awsClient");
+const EmployeeModel = require("./employeeModel");
+const { sendAttendanceWhatsAppNotification } = require("../routes/whatsappRoutes");
 
 const BIO_TABLE = TABLES.biometricLogs;
 const ATTENDANCE_TABLE = TABLES.attendance;
@@ -125,10 +127,53 @@ class AttendanceModel {
     );
 
     // 4. Asynchronously aggregate into Daily Attendance table
+    let dailyItem = null;
     try {
-      await this.syncDailyAttendance(tenantId, cleanEmpId, validPunchDate, state, cleanSN);
+      dailyItem = await this.syncDailyAttendance(tenantId, cleanEmpId, validPunchDate, state, cleanSN);
     } catch (attErr) {
       console.warn(`[AttendanceModel] Daily attendance sync non-fatal warning:`, attErr.message);
+    }
+
+    // 5. Auto-send WhatsApp attendance confirmation (template #55) for real-time punches (within 24h)
+    if (Math.abs(Date.now() - punchTimeMs) <= 24 * 60 * 60 * 1000) {
+      (async () => {
+        try {
+          let emp = null;
+          if (employeeDbId) {
+            emp = await EmployeeModel.findById(tenantId, employeeDbId);
+          }
+          if (!emp) {
+            emp = await EmployeeModel.findByEmpCode(tenantId, cleanEmpId, cleanSN);
+          }
+          const empPhone =
+            emp?.phone || emp?.mobile || emp?.whatsapp || emp?.whatsappNumber || emp?.contactNumber || "";
+          if (!empPhone) return;
+
+          const upperState = String(state || "").toUpperCase();
+          const punchEvent =
+            upperState.includes("OUT") || (dailyItem && dailyItem.punchCount > 1 && !upperState.includes("IN"))
+              ? "CHECK_OUT"
+              : "CHECK_IN";
+
+          // Convert punch timestamp to IST HH:mm for display
+          const istDate = new Date(punchTimeMs + 5.5 * 60 * 60 * 1000);
+          const istTimeStr = `${String(istDate.getUTCHours()).padStart(2, "0")}:${String(istDate.getUTCMinutes()).padStart(2, "0")}`;
+          const istDateStr = istDate.toISOString().split("T")[0];
+
+          await sendAttendanceWhatsAppNotification({
+            tenantId,
+            employeeId: emp?.id || cleanEmpId,
+            employeeName: emp?.name || employeeName || `Employee #${cleanEmpId}`,
+            recipientPhone: empPhone,
+            date: istDateStr,
+            punchTime: istTimeStr,
+            status: dailyItem?.status || "Present",
+            punchEvent,
+          });
+        } catch (waErr) {
+          console.warn("[AttendanceModel] WhatsApp auto-notification warning:", waErr.message);
+        }
+      })();
     }
 
     return {
@@ -210,6 +255,7 @@ class AttendanceModel {
         Item: dailyItem,
       })
     );
+    return dailyItem;
   }
 
   /**

@@ -40,6 +40,19 @@ function saveLogs(logs) {
  */
 const WHATSAPP_TEMPLATES = [
   {
+    template_id: "55",
+    name: "attendance_success",
+    title: "Attendance Marked Successfully",
+    category: "Utility",
+    language: "English (US)",
+    meta_status: "Approved",
+    body: "Dear {{1}}, Your attendance has been successfully recorded. Date: {{2}} Punch Time: {{3}} Status: {{4}} Thank you, HR Department",
+    params_json: "[\"Employee Name\",\"01 Dec 2026\",\"09:15 AM\",\"Checked In (Present)\"]",
+    params_count: 4,
+    sample_params: ["Employee Name", "01 Dec 2026", "09:15 AM", "Checked In (Present)"],
+    description: "Automatically notifies employees on WhatsApp whenever their attendance is registered in the database."
+  },
+  {
     template_id: "45",
     name: "testing",
     title: "Testing Template",
@@ -317,6 +330,157 @@ async function sendWhatsAppMessage({ templateId, recipientPhone, recipientName, 
   };
 }
 
+// In-memory deduplication cache for automatic attendance WhatsApp notifications
+const recentAttendanceWaCache = new Map();
+const ATTENDANCE_WA_DEDUP_MS = 2 * 60 * 1000; // 2 minutes cooldown for identical punch event
+const ATTENDANCE_TEMPLATE_ID = process.env.WHATSAPP_ATTENDANCE_TEMPLATE_ID || "55";
+
+function formatAttendanceDateForWhatsApp(dateInput) {
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  if (!dateInput) {
+    const nowIst = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+    const d = String(nowIst.getUTCDate()).padStart(2, "0");
+    const m = MONTHS[nowIst.getUTCMonth()];
+    const y = nowIst.getUTCFullYear();
+    return `${d} ${m} ${y}`;
+  }
+  const str = String(dateInput).trim();
+  const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (isoMatch) {
+    const year = isoMatch[1];
+    const monthIdx = Math.max(0, Math.min(11, parseInt(isoMatch[2], 10) - 1));
+    const day = isoMatch[3];
+    return `${day} ${MONTHS[monthIdx]} ${year}`;
+  }
+  const parsed = new Date(str);
+  if (!isNaN(parsed.getTime())) {
+    const d = String(parsed.getDate()).padStart(2, "0");
+    const m = MONTHS[parsed.getMonth()];
+    const y = parsed.getFullYear();
+    return `${d} ${m} ${y}`;
+  }
+  return str;
+}
+
+function formatAttendanceTimeForWhatsApp(timeInput) {
+  if (!timeInput || String(timeInput).trim() === "" || String(timeInput).trim() === "--:--") {
+    const nowIst = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+    let h = nowIst.getUTCHours();
+    const m = String(nowIst.getUTCMinutes()).padStart(2, "0");
+    const ampm = h >= 12 ? "PM" : "AM";
+    h = h % 12 || 12;
+    return `${String(h).padStart(2, "0")}:${m} ${ampm}`;
+  }
+  const raw = String(timeInput).trim();
+  // Already has AM / PM
+  if (/(am|pm)/i.test(raw)) {
+    return raw.toUpperCase().replace(/\s+/g, " ");
+  }
+  // 24-hour HH:mm or HH:mm:ss
+  const match = raw.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (match) {
+    let h = parseInt(match[1], 10);
+    const m = match[2];
+    const ampm = h >= 12 ? "PM" : "AM";
+    h = h % 12 || 12;
+    return `${String(h).padStart(2, "0")}:${m} ${ampm}`;
+  }
+  return raw;
+}
+
+function formatAttendanceStatusForWhatsApp(rawStatus, punchEvent) {
+  const s = String(rawStatus || "present").trim().toLowerCase();
+  let statusLabel = "Present";
+  if (s === "late") statusLabel = "Late";
+  else if (s === "half_day" || s === "halfday" || s === "half day") statusLabel = "Half Day";
+  else if (s === "wfh" || s === "work_from_home") statusLabel = "Work From Home";
+  else if (s === "on_duty" || s === "od") statusLabel = "On Duty";
+  else if (s === "comp_off" || s === "compoff") statusLabel = "Comp-Off";
+  else if (s === "rest_day" || s === "rest_day_work") statusLabel = "Rest Day Work";
+  else if (s === "leave") statusLabel = "On Leave";
+  else if (s === "absent") statusLabel = "Absent";
+  else if (s === "present") statusLabel = "Present";
+  else {
+    statusLabel = s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+
+  const ev = String(punchEvent || "").toUpperCase();
+  if (ev === "CHECK_IN") return `Check-In (${statusLabel})`;
+  if (ev === "CHECK_OUT") return `Check-Out (${statusLabel})`;
+  if (ev === "REGULARIZED") return `Regularized (${statusLabel})`;
+  return statusLabel;
+}
+
+/**
+ * Automatic WhatsApp Attendance Confirmation Dispatcher
+ * Uses Meta-approved Wamosy template_id "55" (attendance_success):
+ *   Dear {{1}}, Your attendance has been successfully recorded.
+ *   Date: {{2}} Punch Time: {{3}} Status: {{4}} Thank you, HR Department
+ */
+async function sendAttendanceWhatsAppNotification({
+  tenantId,
+  employeeId,
+  employeeName,
+  recipientPhone,
+  date,
+  punchTime,
+  status,
+  punchEvent = "CHECK_IN",
+}) {
+  try {
+    const normalizedPhone = cleanPhone(recipientPhone);
+    if (!normalizedPhone || normalizedPhone.length < 10) {
+      console.log(`[WhatsApp Attendance] Skipped for ${employeeName || employeeId}: no valid phone number on profile.`);
+      return { success: false, skipped: true, reason: "No valid phone number" };
+    }
+
+    const empName = String(employeeName || "Employee").trim();
+    const formattedDate = formatAttendanceDateForWhatsApp(date);
+    const formattedTime = formatAttendanceTimeForWhatsApp(punchTime);
+    const formattedStatus = formatAttendanceStatusForWhatsApp(status, punchEvent);
+
+    // Deduplication check so duplicate saves / retries don't double-send
+    const dedupKey = `${tenantId || "default"}|${normalizedPhone}|${formattedDate}|${String(punchEvent).toUpperCase()}|${formattedTime}`;
+    const now = Date.now();
+    const lastSentAt = recentAttendanceWaCache.get(dedupKey);
+    if (lastSentAt && now - lastSentAt < ATTENDANCE_WA_DEDUP_MS) {
+      console.log(`[WhatsApp Attendance] Duplicate skipped within 2m window for ${empName} (${dedupKey})`);
+      return { success: true, skipped: true, duplicate: true };
+    }
+    recentAttendanceWaCache.set(dedupKey, now);
+
+    // Prune stale cache entries occasionally
+    if (recentAttendanceWaCache.size > 500) {
+      for (const [k, ts] of recentAttendanceWaCache.entries()) {
+        if (now - ts > ATTENDANCE_WA_DEDUP_MS * 5) recentAttendanceWaCache.delete(k);
+      }
+    }
+
+    const params = [empName, formattedDate, formattedTime, formattedStatus];
+    console.log(
+      `[WhatsApp Attendance] Auto-sending template #${ATTENDANCE_TEMPLATE_ID} to ${empName} (${normalizedPhone}) | Date: ${formattedDate} | Time: ${formattedTime} | Status: ${formattedStatus}`
+    );
+
+    const result = await sendWhatsAppMessage({
+      templateId: ATTENDANCE_TEMPLATE_ID,
+      recipientPhone: normalizedPhone,
+      recipientName: empName,
+      params,
+    });
+
+    if (result.success) {
+      console.log(`[WhatsApp Attendance] ✅ Delivered to ${empName} (${normalizedPhone}) [msg_id=${result.data?.message_id || "ok"}]`);
+    } else {
+      console.warn(`[WhatsApp Attendance] ⚠️ Failed for ${empName} (${normalizedPhone}): ${result.error}`);
+    }
+
+    return result;
+  } catch (err) {
+    console.warn(`[WhatsApp Attendance] Non-fatal error for ${employeeName || employeeId}:`, err.message);
+    return { success: false, error: err.message };
+  }
+}
+
 /**
  * GET /api/whatsapp/templates
  * Returns the meta-approved templates list with in-code bodies & specs
@@ -406,5 +570,6 @@ router.post("/send", async (req, res) => {
 
 module.exports = router;
 module.exports.sendWhatsAppMessage = sendWhatsAppMessage;
+module.exports.sendAttendanceWhatsAppNotification = sendAttendanceWhatsAppNotification;
 module.exports.WHATSAPP_TEMPLATES = WHATSAPP_TEMPLATES;
 
