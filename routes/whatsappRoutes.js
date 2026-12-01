@@ -53,6 +53,19 @@ const WHATSAPP_TEMPLATES = [
     description: "Automatically notifies employees on WhatsApp whenever their attendance is registered in the database."
   },
   {
+    template_id: "56",
+    name: "late_arrival_notification",
+    title: "Late Arrival Notification",
+    category: "Utility",
+    language: "English (US)",
+    meta_status: "Approved",
+    body: "Dear {{1}}, Your check-in time on {{2}} was {{3}}, which is later than your scheduled shift start time of {{4}}. Please check your attendance details in the HRMS App. Regards, HR Department",
+    params_json: "[\"Employee Name\",\"01 Dec 2026\",\"09:42 AM\",\"09:00 AM\"]",
+    params_count: 4,
+    sample_params: ["Employee Name", "01 Dec 2026", "09:42 AM", "09:00 AM"],
+    description: "Automatically notifies employees on WhatsApp when their check-in time is later than their scheduled shift start time."
+  },
+  {
     template_id: "45",
     name: "testing",
     title: "Testing Template",
@@ -481,6 +494,80 @@ async function sendAttendanceWhatsAppNotification({
   }
 }
 
+// In-memory per-day deduplication cache for Late Arrival WhatsApp alerts
+const recentLateArrivalWaCache = new Map();
+const LATE_ARRIVAL_WA_DEDUP_MS = 12 * 60 * 60 * 1000; // Once per day per employee
+const LATE_ARRIVAL_TEMPLATE_ID = process.env.WHATSAPP_LATE_ARRIVAL_TEMPLATE_ID || "56";
+
+/**
+ * Automatic WhatsApp Late Arrival Notification Dispatcher
+ * Uses Meta-approved Wamosy template_id "56" (late_arrival_notification):
+ *   Dear {{1}}, Your check-in time on {{2}} was {{3}}, which is later than your
+ *   scheduled shift start time of {{4}}. Please check your attendance details
+ *   in the HRMS App. Regards, HR Department
+ */
+async function sendLateArrivalWhatsAppNotification({
+  tenantId,
+  employeeId,
+  employeeName,
+  recipientPhone,
+  date,
+  checkInTime,
+  shiftStartTime,
+}) {
+  try {
+    const normalizedPhone = cleanPhone(recipientPhone);
+    if (!normalizedPhone || normalizedPhone.length < 10) {
+      console.log(`[WhatsApp Late Arrival] Skipped for ${employeeName || employeeId}: no valid phone number on profile.`);
+      return { success: false, skipped: true, reason: "No valid phone number" };
+    }
+
+    const empName = String(employeeName || "Employee").trim();
+    const formattedDate = formatAttendanceDateForWhatsApp(date);
+    const formattedCheckIn = formatAttendanceTimeForWhatsApp(checkInTime);
+    const formattedShiftStart = formatAttendanceTimeForWhatsApp(shiftStartTime || "09:00");
+
+    // Deduplicate once per employee per day so check-outs / edits never re-send late alerts
+    const dedupKey = `${tenantId || "default"}|${normalizedPhone}|${formattedDate}|LATE`;
+    const now = Date.now();
+    const lastSentAt = recentLateArrivalWaCache.get(dedupKey);
+    if (lastSentAt && now - lastSentAt < LATE_ARRIVAL_WA_DEDUP_MS) {
+      console.log(`[WhatsApp Late Arrival] Duplicate skipped for ${empName} on ${formattedDate}`);
+      return { success: true, skipped: true, duplicate: true };
+    }
+    recentLateArrivalWaCache.set(dedupKey, now);
+
+    if (recentLateArrivalWaCache.size > 500) {
+      for (const [k, ts] of recentLateArrivalWaCache.entries()) {
+        if (now - ts > LATE_ARRIVAL_WA_DEDUP_MS * 2) recentLateArrivalWaCache.delete(k);
+      }
+    }
+
+    const params = [empName, formattedDate, formattedCheckIn, formattedShiftStart];
+    console.log(
+      `[WhatsApp Late Arrival] Auto-sending template #${LATE_ARRIVAL_TEMPLATE_ID} to ${empName} (${normalizedPhone}) | Date: ${formattedDate} | Check-In: ${formattedCheckIn} | Shift Start: ${formattedShiftStart}`
+    );
+
+    const result = await sendWhatsAppMessage({
+      templateId: LATE_ARRIVAL_TEMPLATE_ID,
+      recipientPhone: normalizedPhone,
+      recipientName: empName,
+      params,
+    });
+
+    if (result.success) {
+      console.log(`[WhatsApp Late Arrival] ✅ Delivered to ${empName} (${normalizedPhone}) [msg_id=${result.data?.message_id || "ok"}]`);
+    } else {
+      console.warn(`[WhatsApp Late Arrival] ⚠️ Failed for ${empName} (${normalizedPhone}): ${result.error}`);
+    }
+
+    return result;
+  } catch (err) {
+    console.warn(`[WhatsApp Late Arrival] Non-fatal error for ${employeeName || employeeId}:`, err.message);
+    return { success: false, error: err.message };
+  }
+}
+
 /**
  * GET /api/whatsapp/templates
  * Returns the meta-approved templates list with in-code bodies & specs
@@ -571,5 +658,6 @@ router.post("/send", async (req, res) => {
 module.exports = router;
 module.exports.sendWhatsAppMessage = sendWhatsAppMessage;
 module.exports.sendAttendanceWhatsAppNotification = sendAttendanceWhatsAppNotification;
+module.exports.sendLateArrivalWhatsAppNotification = sendLateArrivalWhatsAppNotification;
 module.exports.WHATSAPP_TEMPLATES = WHATSAPP_TEMPLATES;
 

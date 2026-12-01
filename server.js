@@ -82,12 +82,98 @@ app.use("/api/notifications", notificationRoutes);
 
 // WhatsApp Notification & Meta Template Engine (Wamosy)
 const whatsappRoutes = require("./routes/whatsappRoutes");
-const { sendAttendanceWhatsAppNotification } = whatsappRoutes;
+const { sendAttendanceWhatsAppNotification, sendLateArrivalWhatsAppNotification } = whatsappRoutes;
 app.use("/api/whatsapp", whatsappRoutes);
+
+function parseTimeStrToMinutes(raw) {
+  if (!raw) return null;
+  const str = String(raw).trim();
+  const ampmMatch = str.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)$/i);
+  if (ampmMatch) {
+    let h = parseInt(ampmMatch[1], 10);
+    const m = parseInt(ampmMatch[2], 10);
+    const meridiem = ampmMatch[3].toUpperCase();
+    if (meridiem === "PM" && h < 12) h += 12;
+    if (meridiem === "AM" && h === 12) h = 0;
+    return h * 60 + m;
+  }
+  const hmMatch = str.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (hmMatch) {
+    return parseInt(hmMatch[1], 10) * 60 + parseInt(hmMatch[2], 10);
+  }
+  return null;
+}
+
+async function resolveEmployeeShiftForDate(tenantId, targetEmp, dateStr) {
+  let shiftStart = targetEmp?.shiftStart || "";
+  let graceRaw = targetEmp?.graceTime || "";
+
+  try {
+    const cfgRes = await ddb.send(new GetCommand({
+      TableName: COMPANY_TABLES.config,
+      Key: { tenantId, id: "config" },
+    }));
+    const compCfg = cfgRes.Item || {};
+    const shifts = Array.isArray(compCfg.shifts) ? compCfg.shifts : [];
+    const branches = Array.isArray(compCfg.branches) ? compCfg.branches : [];
+
+    // 1. Check Shift Roster override for this date
+    if (targetEmp?.id && dateStr) {
+      try {
+        const rosRes = await ddb.send(new GetCommand({
+          TableName: COMPANY_TABLES.roster,
+          Key: { tenantId, id: `ros-${targetEmp.id}-${dateStr}` },
+        }));
+        const rosItem = rosRes.Item;
+        if (rosItem) {
+          if (rosItem.shiftStart) shiftStart = rosItem.shiftStart;
+          if (rosItem.shiftId) {
+            const rosShift = shifts.find((s) => s.id === rosItem.shiftId || s.name === rosItem.shiftId);
+            if (rosShift) {
+              if (!shiftStart && rosShift.start) shiftStart = rosShift.start;
+              if (!graceRaw && rosShift.graceTime) graceRaw = rosShift.graceTime;
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    // 2. Employee's assigned shift
+    if (targetEmp?.shiftId) {
+      const assignedShift = shifts.find((s) => s.id === targetEmp.shiftId || s.name === targetEmp.shiftId);
+      if (assignedShift) {
+        if (!shiftStart && assignedShift.start) shiftStart = assignedShift.start;
+        if (!graceRaw && assignedShift.graceTime) graceRaw = assignedShift.graceTime;
+      }
+    }
+
+    // 3. Employee's branch shift fallback
+    if (!shiftStart && targetEmp?.branchId) {
+      const branch = branches.find((b) => b.id === targetEmp.branchId);
+      if (branch?.shiftStart) shiftStart = branch.shiftStart;
+    }
+
+    // 4. Company default first shift fallback
+    if (!shiftStart && shifts[0]?.start) shiftStart = shifts[0].start;
+    if (!graceRaw && shifts[0]?.graceTime) graceRaw = shifts[0].graceTime;
+  } catch (err) {
+    console.warn("[Shift Resolve] Non-fatal lookup warning:", err.message);
+  }
+
+  const finalShiftStart = shiftStart || "09:00";
+  const finalGraceMins =
+    String(graceRaw).toLowerCase() === "always"
+      ? Infinity
+      : graceRaw !== "" && graceRaw !== undefined && graceRaw !== null
+      ? parseInt(String(graceRaw), 10) || 0
+      : 15;
+
+  return { shiftStart: finalShiftStart, graceMins: finalGraceMins };
+}
 
 /**
  * Helper: Automatically sends WhatsApp attendance confirmation (Wamosy template #55)
- * to the employee whenever their attendance is registered in DynamoDB.
+ * AND Late Arrival Notification (Wamosy template #56) when check-in is after shift start.
  */
 async function triggerAttendanceWhatsAppForRecord({
   tenantId,
@@ -170,6 +256,7 @@ async function triggerAttendanceWhatsAppForRecord({
       return;
     }
 
+    // 1. Send Attendance Recorded Confirmation (Template #55)
     await sendAttendanceWhatsAppNotification({
       tenantId,
       employeeId: targetEmp?.id || item.employeeId,
@@ -180,6 +267,44 @@ async function triggerAttendanceWhatsAppForRecord({
       status: item.status || "present",
       punchEvent,
     });
+
+    // 2. Check & Send Late Arrival Notification (Template #56) on Check-In or manual Late mark
+    const shouldCheckLate =
+      !item.isRestDayWork &&
+      (punchEvent === "CHECK_IN" || (punchEvent === "MANUAL" && nextStatus === "late"));
+
+    if (shouldCheckLate) {
+      const checkInStr = punchTime || nextIn;
+      const { shiftStart, graceMins } = await resolveEmployeeShiftForDate(tenantId, targetEmp, item.date);
+      const punchMins = parseTimeStrToMinutes(checkInStr);
+      const shiftStartMins = parseTimeStrToMinutes(shiftStart);
+
+      const punctualityLower = String(item.punctuality || "").trim().toLowerCase();
+      const origStatusLower = String(item.originalStatus || "").trim().toLowerCase();
+      const explicitlyLate =
+        nextStatus === "late" ||
+        punctualityLower === "late" ||
+        origStatusLower === "late" ||
+        (Number(item.lateBy) > 0 && punctualityLower !== "within-grace" && punctualityLower !== "on-time");
+
+      const computedLate =
+        punchMins !== null &&
+        shiftStartMins !== null &&
+        Number.isFinite(graceMins) &&
+        punchMins > shiftStartMins + graceMins;
+
+      if (explicitlyLate || computedLate) {
+        await sendLateArrivalWhatsAppNotification({
+          tenantId,
+          employeeId: targetEmp?.id || item.employeeId,
+          employeeName: empName,
+          recipientPhone: empPhone,
+          date: item.date,
+          checkInTime: checkInStr,
+          shiftStartTime: shiftStart,
+        });
+      }
+    }
   } catch (err) {
     console.warn("[WhatsApp Attendance] Trigger helper warning:", err.message);
   }

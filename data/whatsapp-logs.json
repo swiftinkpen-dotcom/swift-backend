@@ -415,5 +415,25 @@
       "error_code": null
     },
     "error": null
+  },
+  {
+    "id": "wa-1796129761988-qejti",
+    "timestamp": "2026-12-01T12:56:01.988Z",
+    "endpoint": "https://wamosy.com/a5/sent-message",
+    "template_id": 55,
+    "recipient_phone": "919361016097",
+    "recipient_name": "Hari Prasath G",
+    "params_json": "[\"Hari Prasath G\",\"01 Dec 2026\",\"06:25 PM\",\"Check-In (Absent)\"]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "success",
+      "message_id": 312,
+      "status": "sent",
+      "message": "Message sent successfully",
+      "error": null,
+      "error_code": null
+    },
+    "error": null
   }
 ]

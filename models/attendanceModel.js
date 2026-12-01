@@ -9,7 +9,7 @@ const {
   ScanCommand,
 } = require("./awsClient");
 const EmployeeModel = require("./employeeModel");
-const { sendAttendanceWhatsAppNotification } = require("../routes/whatsappRoutes");
+const { sendAttendanceWhatsAppNotification, sendLateArrivalWhatsAppNotification } = require("../routes/whatsappRoutes");
 
 const BIO_TABLE = TABLES.biometricLogs;
 const ATTENDANCE_TABLE = TABLES.attendance;
@@ -170,6 +170,61 @@ class AttendanceModel {
             status: dailyItem?.status || "Present",
             punchEvent,
           });
+
+          // Also send Late Arrival Notification (template #56) on Check-In if late beyond shift start + grace
+          if (punchEvent === "CHECK_IN" && !dailyItem?.isRestDayWork) {
+            let shiftStart = emp?.shiftStart || "";
+            let graceRaw = emp?.graceTime || "";
+            try {
+              const cfgRes = await ddb.send(
+                new GetCommand({
+                  TableName: TABLES.companyConfig,
+                  Key: { tenantId, id: "config" },
+                })
+              );
+              const compCfg = cfgRes.Item || {};
+              const shifts = Array.isArray(compCfg.shifts) ? compCfg.shifts : [];
+              const branches = Array.isArray(compCfg.branches) ? compCfg.branches : [];
+              if (emp?.shiftId) {
+                const assigned = shifts.find((s) => s.id === emp.shiftId || s.name === emp.shiftId);
+                if (assigned) {
+                  if (!shiftStart && assigned.start) shiftStart = assigned.start;
+                  if (!graceRaw && assigned.graceTime) graceRaw = assigned.graceTime;
+                }
+              }
+              if (!shiftStart && emp?.branchId) {
+                const br = branches.find((b) => b.id === emp.branchId);
+                if (br?.shiftStart) shiftStart = br.shiftStart;
+              }
+              if (!shiftStart && shifts[0]?.start) shiftStart = shifts[0].start;
+              if (!graceRaw && shifts[0]?.graceTime) graceRaw = shifts[0].graceTime;
+            } catch (_) {}
+
+            const finalShiftStart = shiftStart || "09:00";
+            const graceMins =
+              String(graceRaw).toLowerCase() === "always"
+                ? Infinity
+                : graceRaw !== "" && graceRaw !== undefined && graceRaw !== null
+                ? parseInt(String(graceRaw), 10) || 0
+                : 15;
+
+            const [sH, sM] = finalShiftStart.split(":").map(Number);
+            const [pH, pM] = istTimeStr.split(":").map(Number);
+            const shiftStartMins = (sH || 9) * 60 + (sM || 0);
+            const punchMins = (pH || 0) * 60 + (pM || 0);
+
+            if (Number.isFinite(graceMins) && punchMins > shiftStartMins + graceMins) {
+              await sendLateArrivalWhatsAppNotification({
+                tenantId,
+                employeeId: emp?.id || cleanEmpId,
+                employeeName: emp?.name || employeeName || `Employee #${cleanEmpId}`,
+                recipientPhone: empPhone,
+                date: istDateStr,
+                checkInTime: istTimeStr,
+                shiftStartTime: finalShiftStart,
+              });
+            }
+          }
         } catch (waErr) {
           console.warn("[AttendanceModel] WhatsApp auto-notification warning:", waErr.message);
         }
