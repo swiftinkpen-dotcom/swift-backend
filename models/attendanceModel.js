@@ -9,7 +9,11 @@ const {
   ScanCommand,
 } = require("./awsClient");
 const EmployeeModel = require("./employeeModel");
-const { sendAttendanceWhatsAppNotification, sendLateArrivalWhatsAppNotification } = require("../routes/whatsappRoutes");
+const {
+  sendAttendanceWhatsAppNotification,
+  sendLateArrivalWhatsAppNotification,
+  sendMissedPunchWhatsAppNotification,
+} = require("../routes/whatsappRoutes");
 
 const BIO_TABLE = TABLES.biometricLogs;
 const ATTENDANCE_TABLE = TABLES.attendance;
@@ -170,6 +174,18 @@ class AttendanceModel {
             status: dailyItem?.status || "Present",
             punchEvent,
           });
+
+          // If explicit CHECK_OUT punch occurred with NO prior Check-In recorded, send Missed Check-In (template #57)
+          if (upperState.includes("OUT") && (!dailyItem || (dailyItem.punchCount || 1) <= 1)) {
+            await sendMissedPunchWhatsAppNotification({
+              tenantId,
+              employeeId: emp?.id || cleanEmpId,
+              employeeName: emp?.name || employeeName || `Employee #${cleanEmpId}`,
+              recipientPhone: empPhone,
+              missingPunchType: "Check-In",
+              date: istDateStr,
+            });
+          }
 
           // Also send Late Arrival Notification (template #56) on Check-In if late beyond shift start + grace
           if (punchEvent === "CHECK_IN" && !dailyItem?.isRestDayWork) {

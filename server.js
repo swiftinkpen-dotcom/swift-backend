@@ -82,7 +82,12 @@ app.use("/api/notifications", notificationRoutes);
 
 // WhatsApp Notification & Meta Template Engine (Wamosy)
 const whatsappRoutes = require("./routes/whatsappRoutes");
-const { sendAttendanceWhatsAppNotification, sendLateArrivalWhatsAppNotification } = whatsappRoutes;
+const {
+  sendAttendanceWhatsAppNotification,
+  sendLateArrivalWhatsAppNotification,
+  sendMissedPunchWhatsAppNotification,
+  hasMissedPunchWhatsAppBeenSent,
+} = whatsappRoutes;
 app.use("/api/whatsapp", whatsappRoutes);
 
 function parseTimeStrToMinutes(raw) {
@@ -195,9 +200,15 @@ async function triggerAttendanceWhatsAppForRecord({
 
     let punchEvent = explicitEvent;
     let punchTime = explicitTime;
+    const isNewlyFlaggedMissedOut = Boolean(item.isMissedCheckout) && !Boolean(previousItem?.isMissedCheckout);
+    const isNewlyFlaggedMissedIn = Boolean(item.isMissedCheckIn) && !Boolean(previousItem?.isMissedCheckIn);
 
     if (!punchEvent) {
-      if (nextOut && nextOut !== prevOut) {
+      if (isNewlyFlaggedMissedOut) {
+        punchEvent = "MISSED_CHECK_OUT";
+      } else if (isNewlyFlaggedMissedIn) {
+        punchEvent = "MISSED_CHECK_IN";
+      } else if (nextOut && nextOut !== prevOut) {
         punchEvent = "CHECK_OUT";
         punchTime = nextOut;
       } else if (nextIn && nextIn !== prevIn) {
@@ -256,6 +267,19 @@ async function triggerAttendanceWhatsAppForRecord({
       return;
     }
 
+    // 0. If explicitly flagged as Missed Punch, dispatch Template #57 and exit
+    if (punchEvent === "MISSED_CHECK_OUT" || punchEvent === "MISSED_CHECK_IN") {
+      await sendMissedPunchWhatsAppNotification({
+        tenantId,
+        employeeId: targetEmp?.id || item.employeeId,
+        employeeName: empName,
+        recipientPhone: empPhone,
+        missingPunchType: punchEvent === "MISSED_CHECK_IN" ? "Check-In" : "Check-Out",
+        date: item.date,
+      });
+      return;
+    }
+
     // 1. Send Attendance Recorded Confirmation (Template #55)
     await sendAttendanceWhatsAppNotification({
       tenantId,
@@ -267,6 +291,18 @@ async function triggerAttendanceWhatsAppForRecord({
       status: item.status || "present",
       punchEvent,
     });
+
+    // 1b. If Check-Out happened with NO prior Check-In recorded, notify Missed Check-In (Template #57)
+    if (punchEvent === "CHECK_OUT" && !prevIn && (!nextIn || nextIn === nextOut)) {
+      await sendMissedPunchWhatsAppNotification({
+        tenantId,
+        employeeId: targetEmp?.id || item.employeeId,
+        employeeName: empName,
+        recipientPhone: empPhone,
+        missingPunchType: "Check-In",
+        date: item.date,
+      });
+    }
 
     // 2. Check & Send Late Arrival Notification (Template #56) on Check-In or manual Late mark
     const shouldCheckLate =
@@ -9307,6 +9343,391 @@ async function evaluateBackendAwol(targetTenantId) {
   return { success: true, flaggedCount, terminatedCount };
 }
 
+// Grace-Period Missed Punch WhatsApp Monitor (Checks Check-In & Check-Out grace expiry per employee)
+let isCheckingGraceMissedPunches = false;
+
+function resolveShiftScheduleInMemory(emp, compCfg, tenantRoster, dateStr) {
+  const shifts = Array.isArray(compCfg?.shifts) ? compCfg.shifts : [];
+  const branches = Array.isArray(compCfg?.branches) ? compCfg.branches : [];
+
+  let shiftStart = emp?.shiftStart || "";
+  let shiftEnd = emp?.shiftEnd || "";
+  let graceRaw = emp?.graceTime || "";
+  let isWeeklyOff = false;
+
+  const rosterEntry = (tenantRoster || []).find(
+    (r) =>
+      r.date === dateStr &&
+      (r.employeeId === emp.id || (emp.empCode && r.empCode === emp.empCode) || r.employeeName === emp.name)
+  );
+
+  if (rosterEntry) {
+    if (
+      rosterEntry.shiftId === "off" ||
+      String(rosterEntry.shiftName || "").toLowerCase().includes("off") ||
+      rosterEntry.isWeeklyOff === true
+    ) {
+      isWeeklyOff = true;
+    } else {
+      if (rosterEntry.shiftStart) shiftStart = rosterEntry.shiftStart;
+      if (rosterEntry.shiftEnd) shiftEnd = rosterEntry.shiftEnd;
+      if (rosterEntry.shiftId) {
+        const rShift = shifts.find((s) => s.id === rosterEntry.shiftId || s.name === rosterEntry.shiftId);
+        if (rShift) {
+          if (!shiftStart && rShift.start) shiftStart = rShift.start;
+          if (!shiftEnd && rShift.end) shiftEnd = rShift.end;
+          if (!graceRaw && rShift.graceTime) graceRaw = rShift.graceTime;
+        }
+      }
+    }
+  } else {
+    // Check branch weeklyOff or default Sunday off when no roster override exists
+    const dayObj = new Date(dateStr + "T12:00:00Z");
+    const dayIdx = dayObj.getUTCDay(); // 0=Sun..6=Sat
+    const dayNamesFull = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+    const dayNamesShort = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+    const branch = emp?.branchId ? branches.find((b) => b.id === emp.branchId) : null;
+    if (branch && Array.isArray(branch.weeklyOff) && branch.weeklyOff.length > 0) {
+      const normalizedOffs = branch.weeklyOff.map((d) => String(d).trim().toLowerCase());
+      if (normalizedOffs.includes(dayNamesFull[dayIdx]) || normalizedOffs.includes(dayNamesShort[dayIdx])) {
+        isWeeklyOff = true;
+      }
+    } else if (dayIdx === 0) {
+      isWeeklyOff = true;
+    }
+  }
+
+  // Employee assigned shift
+  if (emp?.shiftId) {
+    const assignedShift = shifts.find((s) => s.id === emp.shiftId || s.name === emp.shiftId);
+    if (assignedShift) {
+      if (!shiftStart && assignedShift.start) shiftStart = assignedShift.start;
+      if (!shiftEnd && assignedShift.end) shiftEnd = assignedShift.end;
+      if (!graceRaw && assignedShift.graceTime) graceRaw = assignedShift.graceTime;
+    }
+  }
+
+  // Branch shift fallback
+  if ((!shiftStart || !shiftEnd) && emp?.branchId) {
+    const branch = branches.find((b) => b.id === emp.branchId);
+    if (branch) {
+      if (!shiftStart && branch.shiftStart) shiftStart = branch.shiftStart;
+      if (!shiftEnd && branch.shiftEnd) shiftEnd = branch.shiftEnd;
+    }
+  }
+
+  // Company first shift fallback
+  if (!shiftStart && shifts[0]?.start) shiftStart = shifts[0].start;
+  if (!shiftEnd && shifts[0]?.end) shiftEnd = shifts[0].end;
+  if (!graceRaw && shifts[0]?.graceTime) graceRaw = shifts[0].graceTime;
+
+  const finalShiftStart = shiftStart || "09:00";
+  const finalShiftEnd = shiftEnd || "18:00";
+  const checkInGraceMins =
+    String(graceRaw).toLowerCase() === "always"
+      ? Infinity
+      : graceRaw !== "" && graceRaw !== undefined && graceRaw !== null
+      ? parseInt(String(graceRaw), 10) || 0
+      : 15;
+  const checkOutGraceMins = Number.isFinite(checkInGraceMins) ? checkInGraceMins : 15;
+
+  return {
+    shiftStart: finalShiftStart,
+    shiftEnd: finalShiftEnd,
+    shiftStartMins: parseTimeStrToMinutes(finalShiftStart) ?? 540,
+    shiftEndMins: parseTimeStrToMinutes(finalShiftEnd) ?? 1080,
+    checkInGraceMins,
+    checkOutGraceMins,
+    isWeeklyOff,
+  };
+}
+
+async function checkGracePeriodMissedPunches({ tenantId, date, forceResend = false, ignoreTimeCutoff = false } = {}) {
+  if (isCheckingGraceMissedPunches && !forceResend) {
+    return { success: true, skipped: true, reason: "Sweep already in progress" };
+  }
+  isCheckingGraceMissedPunches = true;
+
+  try {
+    // Explicit IST clock so schedule matches Indian office shift hours regardless of server timezone
+    const istNow = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+    const todayStr = istNow.toISOString().split("T")[0];
+    const targetDate = date || todayStr;
+    const yesterdayIst = new Date(istNow.getTime() - 24 * 60 * 60 * 1000);
+    const yesterdayStr = yesterdayIst.toISOString().split("T")[0];
+    const nowMins = istNow.getUTCHours() * 60 + istNow.getUTCMinutes();
+
+    const [allEmployees, allAtt, allConfigs, allLeaves, allHolidays, allRoster] = await Promise.all([
+      tenantId
+        ? getTenantItems(COMPANY_TABLES.employees, tenantId)
+        : ddb.send(new ScanCommand({ TableName: COMPANY_TABLES.employees })).then((r) => r.Items || []),
+      tenantId
+        ? getTenantItems(COMPANY_TABLES.attendance, tenantId)
+        : ddb.send(new ScanCommand({ TableName: COMPANY_TABLES.attendance })).then((r) => r.Items || []),
+      tenantId
+        ? getTenantItems(COMPANY_TABLES.config, tenantId)
+        : ddb.send(new ScanCommand({ TableName: COMPANY_TABLES.config })).then((r) => r.Items || []),
+      tenantId
+        ? getTenantItems(COMPANY_TABLES.leaves, tenantId)
+        : ddb.send(new ScanCommand({ TableName: COMPANY_TABLES.leaves })).then((r) => r.Items || []),
+      tenantId
+        ? getTenantItems(COMPANY_TABLES.holidays, tenantId)
+        : ddb.send(new ScanCommand({ TableName: COMPANY_TABLES.holidays })).then((r) => r.Items || []),
+      tenantId
+        ? getTenantItems(COMPANY_TABLES.roster, tenantId)
+        : ddb.send(new ScanCommand({ TableName: COMPANY_TABLES.roster })).then((r) => r.Items || []),
+    ]);
+
+    const configByTenant = new Map();
+    for (const c of allConfigs) {
+      if (c.tenantId) configByTenant.set(c.tenantId, c);
+    }
+
+    const holidaysByTenant = new Map();
+    for (const h of allHolidays) {
+      if (!h.tenantId || !h.date) continue;
+      if (!holidaysByTenant.has(h.tenantId)) holidaysByTenant.set(h.tenantId, new Set());
+      holidaysByTenant.get(h.tenantId).add(h.date);
+    }
+
+    const rosterByTenant = new Map();
+    for (const r of allRoster) {
+      if (!r.tenantId) continue;
+      if (!rosterByTenant.has(r.tenantId)) rosterByTenant.set(r.tenantId, []);
+      rosterByTenant.get(r.tenantId).push(r);
+    }
+
+    const leavesByTenant = new Map();
+    for (const l of allLeaves) {
+      if (!l.tenantId) continue;
+      const st = String(l.status || "").trim().toLowerCase();
+      if (st !== "approved") continue;
+      if (isPermissionRecord(l)) continue; // Short hourly permission doesn't excuse full-day check-in/out
+      if (!leavesByTenant.has(l.tenantId)) leavesByTenant.set(l.tenantId, []);
+      leavesByTenant.get(l.tenantId).push(l);
+    }
+
+    const attByTenant = new Map();
+    for (const a of allAtt) {
+      if (!a.tenantId) continue;
+      if (!attByTenant.has(a.tenantId)) attByTenant.set(a.tenantId, []);
+      attByTenant.get(a.tenantId).push(a);
+    }
+
+    let checkInAlertsSent = 0;
+    let checkOutAlertsSent = 0;
+    const details = [];
+
+    for (const emp of allEmployees) {
+      const tid = emp.tenantId;
+      if (!tid) continue;
+
+      const empStatus = String(emp.status || "active").trim().toLowerCase();
+      if (empStatus && empStatus !== "active" && empStatus !== "notice" && empStatus !== "notice_period") continue;
+      if (emp.doj && targetDate < emp.doj) continue;
+
+      const empPhone =
+        emp.phone || emp.mobile || emp.whatsapp || emp.whatsappNumber || emp.contactNumber || "";
+      if (!empPhone) continue;
+
+      const tenantHolidays = holidaysByTenant.get(tid);
+      if (tenantHolidays && tenantHolidays.has(targetDate)) continue;
+
+      const compCfg = configByTenant.get(tid) || {};
+      const tenantRoster = rosterByTenant.get(tid) || [];
+      const tenantLeaves = leavesByTenant.get(tid) || [];
+      const tenantAtt = attByTenant.get(tid) || [];
+
+      const schedule = resolveShiftScheduleInMemory(emp, compCfg, tenantRoster, targetDate);
+      if (schedule.isWeeklyOff) continue;
+
+      const isOnApprovedLeave = tenantLeaves.some((l) => {
+        const matchesEmp = l.employeeId === emp.id || (emp.empCode && l.empCode === emp.empCode);
+        if (!matchesEmp) return false;
+        const fromD = String(l.from || l.startDate || "").slice(0, 10);
+        const toD = String(l.to || l.endDate || fromD).slice(0, 10);
+        return fromD && targetDate >= fromD && targetDate <= toD;
+      });
+      if (isOnApprovedLeave) continue;
+
+      const findAttForDate = (dStr) =>
+        tenantAtt.find(
+          (a) =>
+            a.date === dStr &&
+            (a.employeeId === emp.id || (emp.empCode && (a.empCode === emp.empCode || a.employeeId === emp.empCode)))
+        );
+
+      const rec = findAttForDate(targetDate);
+      const recStatus = String(rec?.status || "").trim().toLowerCase();
+      if (rec?.regularized) continue;
+      if (recStatus === "leave" || recStatus === "on_leave" || recStatus === "holiday" || recStatus === "week_off" || recStatus === "weekoff") {
+        continue;
+      }
+
+      const hasClockIn = Boolean(rec?.clockIn || rec?.checkIn);
+      const isSynthetic22 =
+        (rec?.clockOut === "22:00" || rec?.checkOut === "22:00") &&
+        (rec?.isAutoClosed || rec?.isMissedCheckout || rec?.autoCloseReason);
+      const hasClockOut = Boolean(rec?.clockOut || rec?.checkOut) && !isSynthetic22;
+
+      const isOvernightShift = schedule.shiftEndMins <= schedule.shiftStartMins;
+      const isPastDate = targetDate < todayStr;
+
+      // 1. CHECK MISSED CHECK-IN: Trigger once current time exceeds (shiftStart + checkInGraceMins)
+      if (!hasClockIn && Number.isFinite(schedule.checkInGraceMins)) {
+        const checkInGraceDeadline = schedule.shiftStartMins + schedule.checkInGraceMins;
+        const checkInGraceExceeded = ignoreTimeCutoff || isPastDate || nowMins > checkInGraceDeadline;
+
+        if (checkInGraceExceeded && (forceResend || !hasMissedPunchWhatsAppBeenSent(tid, empPhone, targetDate, "Check-In"))) {
+          const waRes = await sendMissedPunchWhatsAppNotification({
+            tenantId: tid,
+            employeeId: emp.id,
+            employeeName: emp.name || "Employee",
+            recipientPhone: empPhone,
+            missingPunchType: "Check-In",
+            date: targetDate,
+            forceResend,
+          });
+          if (waRes?.success && !waRes?.skipped) {
+            checkInAlertsSent++;
+          }
+          details.push({
+            employeeName: emp.name,
+            phone: empPhone,
+            missingPunchType: "Check-In",
+            date: targetDate,
+            shiftStart: schedule.shiftStart,
+            graceMins: schedule.checkInGraceMins,
+            sent: Boolean(waRes?.success && !waRes?.skipped),
+            error: waRes?.error || null,
+          });
+        }
+      }
+
+      // 2. CHECK MISSED CHECK-OUT: Trigger once current time exceeds (shiftEnd + checkOutGraceMins)
+      if (!isOvernightShift) {
+        if (hasClockIn && !hasClockOut) {
+          const checkOutGraceDeadline = schedule.shiftEndMins + schedule.checkOutGraceMins;
+          const checkOutGraceExceeded = ignoreTimeCutoff || isPastDate || nowMins > checkOutGraceDeadline;
+
+          if (
+            checkOutGraceExceeded &&
+            (forceResend || (!rec?.missedPunchWaSent && !hasMissedPunchWhatsAppBeenSent(tid, empPhone, targetDate, "Check-Out")))
+          ) {
+            const waRes = await sendMissedPunchWhatsAppNotification({
+              tenantId: tid,
+              employeeId: emp.id,
+              employeeName: emp.name || "Employee",
+              recipientPhone: empPhone,
+              missingPunchType: "Check-Out",
+              date: targetDate,
+              forceResend,
+            });
+            if (waRes?.success && !waRes?.skipped) {
+              checkOutAlertsSent++;
+              if (rec) {
+                await ddb.send(new PutCommand({
+                  TableName: COMPANY_TABLES.attendance,
+                  Item: { ...rec, missedPunchWaSent: true, missedPunchWaSentAt: new Date().toISOString() },
+                }));
+              }
+            }
+            details.push({
+              employeeName: emp.name,
+              phone: empPhone,
+              missingPunchType: "Check-Out",
+              date: targetDate,
+              shiftEnd: schedule.shiftEnd,
+              graceMins: schedule.checkOutGraceMins,
+              sent: Boolean(waRes?.success && !waRes?.skipped),
+              error: waRes?.error || null,
+            });
+          }
+        }
+      } else {
+        // Overnight shift: check yesterday's open Check-In after morning shiftEnd + checkOutGraceMins
+        const prevRec = findAttForDate(yesterdayStr);
+        const prevHasIn = Boolean(prevRec?.clockIn || prevRec?.checkIn);
+        const prevHasOut = Boolean(prevRec?.clockOut || prevRec?.checkOut);
+        const checkOutGraceDeadline = schedule.shiftEndMins + schedule.checkOutGraceMins;
+        if (
+          prevRec &&
+          !prevRec.regularized &&
+          prevHasIn &&
+          !prevHasOut &&
+          (ignoreTimeCutoff || nowMins > checkOutGraceDeadline) &&
+          (forceResend || (!prevRec.missedPunchWaSent && !hasMissedPunchWhatsAppBeenSent(tid, empPhone, yesterdayStr, "Check-Out")))
+        ) {
+          const waRes = await sendMissedPunchWhatsAppNotification({
+            tenantId: tid,
+            employeeId: emp.id,
+            employeeName: emp.name || "Employee",
+            recipientPhone: empPhone,
+            missingPunchType: "Check-Out",
+            date: yesterdayStr,
+            forceResend,
+          });
+          if (waRes?.success && !waRes?.skipped) {
+            checkOutAlertsSent++;
+            await ddb.send(new PutCommand({
+              TableName: COMPANY_TABLES.attendance,
+              Item: { ...prevRec, missedPunchWaSent: true, missedPunchWaSentAt: new Date().toISOString() },
+            }));
+          }
+          details.push({
+            employeeName: emp.name,
+            phone: empPhone,
+            missingPunchType: "Check-Out",
+            date: yesterdayStr,
+            shiftEnd: schedule.shiftEnd,
+            graceMins: schedule.checkOutGraceMins,
+            sent: Boolean(waRes?.success && !waRes?.skipped),
+            error: waRes?.error || null,
+          });
+        }
+      }
+    }
+
+    if (checkInAlertsSent > 0 || checkOutAlertsSent > 0) {
+      console.log(
+        `[MissedPunch Grace Monitor] Dispatched ${checkInAlertsSent} Check-In and ${checkOutAlertsSent} Check-Out missed-punch WhatsApp alert(s) for ${targetDate}.`
+      );
+    }
+
+    return {
+      success: true,
+      date: targetDate,
+      istTime: `${String(istNow.getUTCHours()).padStart(2, "0")}:${String(istNow.getUTCMinutes()).padStart(2, "0")} IST`,
+      checkInAlertsSent,
+      checkOutAlertsSent,
+      sentCount: checkInAlertsSent + checkOutAlertsSent,
+      details,
+    };
+  } catch (err) {
+    console.error("[MissedPunch Grace Monitor] Error:", err.message);
+    return { success: false, error: err.message };
+  } finally {
+    isCheckingGraceMissedPunches = false;
+  }
+}
+
+// Background Grace-Period Missed Punch Scheduler (Runs every 2 minutes)
+function startMissedPunchGraceScheduler() {
+  // Initial check 15 seconds after server startup
+  setTimeout(() => {
+    checkGracePeriodMissedPunches().catch((err) =>
+      console.warn("[MissedPunch Grace Monitor] Initial check warning:", err.message)
+    );
+  }, 15 * 1000);
+
+  // Continuous 2-minute sweep checking each employee's Check-In & Check-Out grace deadlines
+  setInterval(() => {
+    checkGracePeriodMissedPunches().catch((err) =>
+      console.warn("[MissedPunch Grace Monitor] Scheduled sweep warning:", err.message)
+    );
+  }, 2 * 60 * 1000);
+}
+
 // Background Cron Scheduler (Runs every minute to check for 10:00 PM local time)
 function startAutoCheckoutScheduler() {
   setInterval(async () => {
@@ -9330,6 +9751,22 @@ app.post("/api/attendance/auto-close-missed-checkouts", async (req, res) => {
     res.json(result);
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+// Check & Send Missed Punch WhatsApp Alerts (Template #57) based on Shift + Grace Period
+app.post("/api/attendance/check-missed-punches", async (req, res) => {
+  try {
+    const { tenantId, date, forceResend, ignoreTimeCutoff } = req.body || {};
+    const result = await checkGracePeriodMissedPunches({
+      tenantId,
+      date,
+      forceResend: Boolean(forceResend),
+      ignoreTimeCutoff: Boolean(ignoreTimeCutoff),
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 
@@ -10398,7 +10835,8 @@ async function startServer() {
   try {
     await initDB();
     startAutoCheckoutScheduler();
-    console.log("[Server] 10:00 PM Auto-Checkout daily scheduler activated.");
+    startMissedPunchGraceScheduler();
+    console.log("[Server] 10:00 PM Auto-Checkout & 2-min Grace-Period Missed Punch WhatsApp schedulers activated.");
   } catch (err) {
     console.error("[Server] Database initialization warning:", err?.message || err);
   }

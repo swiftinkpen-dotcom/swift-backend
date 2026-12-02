@@ -66,6 +66,19 @@ const WHATSAPP_TEMPLATES = [
     description: "Automatically notifies employees on WhatsApp when their check-in time is later than their scheduled shift start time."
   },
   {
+    template_id: "57",
+    name: "missed_punch",
+    title: "Missed Punch Notification",
+    category: "Utility",
+    language: "English (US)",
+    meta_status: "Approved",
+    body: "Dear {{1}}, Our attendance system shows that your {{2}} punch is missing for {{3}}. Please submit a missed-punch regularization request through the HRMS Mobile App. Regards, HR Department",
+    params_json: "[\"Employee Name\",\"Check-Out\",\"02 Dec 2026\"]",
+    params_count: 3,
+    sample_params: ["Employee Name", "Check-Out", "02 Dec 2026"],
+    description: "Automatically notifies employees on WhatsApp when a Check-In or Check-Out punch is missing so they can submit a regularization request."
+  },
+  {
     template_id: "45",
     name: "testing",
     title: "Testing Template",
@@ -568,6 +581,140 @@ async function sendLateArrivalWhatsAppNotification({
   }
 }
 
+// Persistent + in-memory per-day deduplication store for Missed Punch WhatsApp alerts
+const MISSED_PUNCH_SENT_FILE = path.join(__dirname, "../data/missed-punch-wa-sent.json");
+const recentMissedPunchWaCache = new Map();
+const MISSED_PUNCH_WA_DEDUP_MS = 18 * 60 * 60 * 1000; // Once per day per punch type per employee
+const MISSED_PUNCH_TEMPLATE_ID = process.env.WHATSAPP_MISSED_PUNCH_TEMPLATE_ID || "57";
+
+function loadMissedPunchSentMap() {
+  try {
+    if (fs.existsSync(MISSED_PUNCH_SENT_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(MISSED_PUNCH_SENT_FILE, "utf8"));
+      if (parsed && typeof parsed === "object") return parsed;
+    }
+  } catch (err) {
+    console.warn("[WhatsApp Missed Punch] Could not read dedup file:", err.message);
+  }
+  return {};
+}
+
+function saveMissedPunchSentMap(mapObj) {
+  try {
+    const cutoff = Date.now() - 4 * 24 * 60 * 60 * 1000; // Keep last 4 days
+    const pruned = {};
+    for (const [k, ts] of Object.entries(mapObj)) {
+      if (typeof ts === "number" && ts >= cutoff) pruned[k] = ts;
+    }
+    fs.writeFileSync(MISSED_PUNCH_SENT_FILE, JSON.stringify(pruned, null, 2), "utf8");
+  } catch (err) {
+    console.warn("[WhatsApp Missed Punch] Could not save dedup file:", err.message);
+  }
+}
+
+function buildMissedPunchDedupKey(tenantId, recipientPhone, date, missingPunchType) {
+  const normalizedPhone = cleanPhone(recipientPhone);
+  const rawType = String(missingPunchType || "Check-Out").trim();
+  const normalizedPunchType =
+    rawType.toLowerCase().includes("in") && !rawType.toLowerCase().includes("out")
+      ? "Check-In"
+      : rawType.toLowerCase().includes("out")
+      ? "Check-Out"
+      : rawType;
+  const formattedDate = formatAttendanceDateForWhatsApp(date);
+  return {
+    normalizedPhone,
+    normalizedPunchType,
+    formattedDate,
+    dedupKey: `${tenantId || "default"}|${normalizedPhone}|${formattedDate}|${normalizedPunchType.toUpperCase()}`,
+  };
+}
+
+function hasMissedPunchWhatsAppBeenSent(tenantId, recipientPhone, date, missingPunchType) {
+  const { normalizedPhone, dedupKey } = buildMissedPunchDedupKey(tenantId, recipientPhone, date, missingPunchType);
+  if (!normalizedPhone) return false;
+  const now = Date.now();
+  const memTs = recentMissedPunchWaCache.get(dedupKey);
+  if (memTs && now - memTs < MISSED_PUNCH_WA_DEDUP_MS) return true;
+  const diskMap = loadMissedPunchSentMap();
+  const diskTs = diskMap[dedupKey];
+  if (diskTs && now - diskTs < MISSED_PUNCH_WA_DEDUP_MS) {
+    recentMissedPunchWaCache.set(dedupKey, diskTs);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Automatic WhatsApp Missed Punch Notification Dispatcher
+ * Uses Meta-approved Wamosy template_id "57" (missed_punch):
+ *   Dear {{1}}, Our attendance system shows that your {{2}} punch is missing for {{3}}.
+ *   Please submit a missed-punch regularization request through the HRMS Mobile App.
+ *   Regards, HR Department
+ */
+async function sendMissedPunchWhatsAppNotification({
+  tenantId,
+  employeeId,
+  employeeName,
+  recipientPhone,
+  missingPunchType = "Check-Out",
+  date,
+  forceResend = false,
+}) {
+  try {
+    const { normalizedPhone, normalizedPunchType, formattedDate, dedupKey } = buildMissedPunchDedupKey(
+      tenantId,
+      recipientPhone,
+      date,
+      missingPunchType
+    );
+
+    if (!normalizedPhone || normalizedPhone.length < 10) {
+      console.log(`[WhatsApp Missed Punch] Skipped for ${employeeName || employeeId}: no valid phone number on profile.`);
+      return { success: false, skipped: true, reason: "No valid phone number" };
+    }
+
+    const empName = String(employeeName || "Employee").trim();
+
+    // Persistent + in-memory deduplication once per employee + punch type + date
+    if (!forceResend && hasMissedPunchWhatsAppBeenSent(tenantId, normalizedPhone, date, normalizedPunchType)) {
+      console.log(`[WhatsApp Missed Punch] Duplicate skipped for ${empName} (${normalizedPunchType} on ${formattedDate})`);
+      return { success: true, skipped: true, duplicate: true };
+    }
+
+    const now = Date.now();
+    recentMissedPunchWaCache.set(dedupKey, now);
+
+    const params = [empName, normalizedPunchType, formattedDate];
+    console.log(
+      `[WhatsApp Missed Punch] Auto-sending template #${MISSED_PUNCH_TEMPLATE_ID} to ${empName} (${normalizedPhone}) | Missing: ${normalizedPunchType} | Date: ${formattedDate}`
+    );
+
+    const result = await sendWhatsAppMessage({
+      templateId: MISSED_PUNCH_TEMPLATE_ID,
+      recipientPhone: normalizedPhone,
+      recipientName: empName,
+      params,
+    });
+
+    if (result.success) {
+      const diskMap = loadMissedPunchSentMap();
+      diskMap[dedupKey] = now;
+      saveMissedPunchSentMap(diskMap);
+      console.log(`[WhatsApp Missed Punch] ✅ Delivered to ${empName} (${normalizedPhone}) [msg_id=${result.data?.message_id || "ok"}]`);
+    } else {
+      // Allow retry later if delivery failed
+      recentMissedPunchWaCache.delete(dedupKey);
+      console.warn(`[WhatsApp Missed Punch] ⚠️ Failed for ${empName} (${normalizedPhone}): ${result.error}`);
+    }
+
+    return result;
+  } catch (err) {
+    console.warn(`[WhatsApp Missed Punch] Non-fatal error for ${employeeName || employeeId}:`, err.message);
+    return { success: false, error: err.message };
+  }
+}
+
 /**
  * GET /api/whatsapp/templates
  * Returns the meta-approved templates list with in-code bodies & specs
@@ -659,5 +806,7 @@ module.exports = router;
 module.exports.sendWhatsAppMessage = sendWhatsAppMessage;
 module.exports.sendAttendanceWhatsAppNotification = sendAttendanceWhatsAppNotification;
 module.exports.sendLateArrivalWhatsAppNotification = sendLateArrivalWhatsAppNotification;
+module.exports.sendMissedPunchWhatsAppNotification = sendMissedPunchWhatsAppNotification;
+module.exports.hasMissedPunchWhatsAppBeenSent = hasMissedPunchWhatsAppBeenSent;
 module.exports.WHATSAPP_TEMPLATES = WHATSAPP_TEMPLATES;
 
