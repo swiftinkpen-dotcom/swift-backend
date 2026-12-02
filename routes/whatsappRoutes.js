@@ -172,10 +172,209 @@ function extractApiKey(url) {
 }
 
 /**
- * Common WhatsApp Dispatcher Function
- * Reusable from other backend modules (attendance notifications, leave actions, etc.)
+ * Sanitizes template parameter values per Meta WhatsApp Cloud API rules:
+ * no newlines/tabs, max 1 consecutive space, and non-empty string.
  */
-async function sendWhatsAppMessage({ templateId, recipientPhone, recipientName, params, apiKey }) {
+function sanitizeTemplateParam(val) {
+  const cleaned = String(val ?? "")
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  return cleaned || "-";
+}
+
+// ============================================================================
+// Rate-Limited WhatsApp Batch Queue (Default: 10 messages per 5 seconds)
+// Overcomes Meta throughput / burst rate limits (130429 / 131056)
+// ============================================================================
+const WHATSAPP_BATCH_SIZE = Math.max(1, parseInt(process.env.WHATSAPP_BATCH_SIZE || "10", 10) || 10);
+const WHATSAPP_BATCH_INTERVAL_MS = Math.max(1000, parseInt(process.env.WHATSAPP_BATCH_INTERVAL_MS || "5000", 10) || 5000);
+const WHATSAPP_PER_RECIPIENT_GAP_MS = Math.max(1000, parseInt(process.env.WHATSAPP_PER_RECIPIENT_GAP_MS || "5000", 10) || 5000);
+
+const whatsappQueue = [];
+const lastSentToPhoneAt = new Map();
+let isProcessingWhatsAppQueue = false;
+let sentInCurrentBatch = 0;
+let batchWindowStartedAt = 0;
+let totalQueuedDispatched = 0;
+let totalBatchesCompleted = 0;
+let queueNextResumeAt = 0;
+
+function sleepMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function getWhatsAppQueueStatus() {
+  return {
+    batchSize: WHATSAPP_BATCH_SIZE,
+    intervalMs: WHATSAPP_BATCH_INTERVAL_MS,
+    perRecipientGapMs: WHATSAPP_PER_RECIPIENT_GAP_MS,
+    pendingCount: whatsappQueue.length,
+    isProcessing: isProcessingWhatsAppQueue,
+    sentInCurrentBatch,
+    totalDispatched: totalQueuedDispatched,
+    totalBatchesCompleted,
+    nextBatchInMs: queueNextResumeAt > Date.now() ? queueNextResumeAt - Date.now() : 0,
+  };
+}
+
+/**
+ * Selects up to `maxCount` ready jobs from the queue with unique recipient phones
+ * whose recipient hasn't been messaged within WHATSAPP_PER_RECIPIENT_GAP_MS.
+ */
+function pickNextEligibleBatch(maxCount) {
+  const now = Date.now();
+  const batch = [];
+  const phonesInBatch = new Set();
+  let shortestWaitMs = Infinity;
+
+  let i = 0;
+  while (i < whatsappQueue.length && batch.length < maxCount) {
+    const job = whatsappQueue[i];
+    if (phonesInBatch.has(job.phone)) {
+      i++;
+      continue;
+    }
+    const lastTs = lastSentToPhoneAt.get(job.phone) || 0;
+    const elapsed = now - lastTs;
+    if (elapsed >= WHATSAPP_PER_RECIPIENT_GAP_MS) {
+      whatsappQueue.splice(i, 1);
+      phonesInBatch.add(job.phone);
+      batch.push(job);
+    } else {
+      const remaining = WHATSAPP_PER_RECIPIENT_GAP_MS - elapsed;
+      if (remaining < shortestWaitMs) shortestWaitMs = remaining;
+      i++;
+    }
+  }
+
+  return {
+    batch,
+    waitMs: Number.isFinite(shortestWaitMs) ? shortestWaitMs : 500,
+  };
+}
+
+async function processWhatsAppQueue() {
+  if (isProcessingWhatsAppQueue) return;
+  isProcessingWhatsAppQueue = true;
+
+  try {
+    while (whatsappQueue.length > 0) {
+      // If 10 messages have already been sent in the current window, enforce the full 5-second interval before the next 10
+      if (sentInCurrentBatch >= WHATSAPP_BATCH_SIZE) {
+        totalBatchesCompleted++;
+        const waitMs = WHATSAPP_BATCH_INTERVAL_MS;
+        queueNextResumeAt = Date.now() + waitMs;
+        console.log(
+          `[WhatsApp Queue] Batch #${totalBatchesCompleted} (${sentInCurrentBatch} msgs) finished. Waiting ${(waitMs / 1000).toFixed(1)}s before next batch (${whatsappQueue.length} remaining in queue)...`
+        );
+        await sleepMs(waitMs);
+        queueNextResumeAt = 0;
+        sentInCurrentBatch = 0;
+        batchWindowStartedAt = 0;
+        continue;
+      }
+
+      // Reset partial batch window if >5s passed since a previous small (<10) batch
+      if (batchWindowStartedAt > 0 && Date.now() - batchWindowStartedAt >= WHATSAPP_BATCH_INTERVAL_MS) {
+        sentInCurrentBatch = 0;
+        batchWindowStartedAt = 0;
+      }
+
+      const slotsAvailable = Math.max(1, WHATSAPP_BATCH_SIZE - sentInCurrentBatch);
+      const { batch, waitMs } = pickNextEligibleBatch(slotsAvailable);
+
+      if (batch.length === 0) {
+        // Remaining queued items belong to phones messaged <5s ago; wait until earliest is eligible
+        const delay = Math.min(Math.max(waitMs, 250), WHATSAPP_PER_RECIPIENT_GAP_MS);
+        queueNextResumeAt = Date.now() + delay;
+        await sleepMs(delay);
+        queueNextResumeAt = 0;
+        continue;
+      }
+
+      if (sentInCurrentBatch === 0) {
+        batchWindowStartedAt = Date.now();
+      }
+
+      const dispatchNow = Date.now();
+      for (const job of batch) {
+        lastSentToPhoneAt.set(job.phone, dispatchNow);
+      }
+
+      // Prune stale phone timestamps occasionally
+      if (lastSentToPhoneAt.size > 1000) {
+        const pruneCutoff = dispatchNow - WHATSAPP_PER_RECIPIENT_GAP_MS * 10;
+        for (const [ph, ts] of lastSentToPhoneAt.entries()) {
+          if (ts < pruneCutoff) lastSentToPhoneAt.delete(ph);
+        }
+      }
+
+      // Dispatch this batch (up to 10 unique-recipient messages)
+      let batchSuccess = 0;
+      let batchFailed = 0;
+      await Promise.all(
+        batch.map(async (job) => {
+          try {
+            const result = await dispatchWhatsAppMessageImmediate(job.options);
+            totalQueuedDispatched++;
+            if (result?.success) batchSuccess++;
+            else batchFailed++;
+            job.resolve(result);
+          } catch (err) {
+            batchFailed++;
+            job.reject(err);
+          }
+        })
+      );
+
+      sentInCurrentBatch += batch.length;
+
+      if (batch.length > 1 || whatsappQueue.length > 0) {
+        console.log(
+          `[WhatsApp Queue] Dispatched ${batch.length} msg(s) (${batchSuccess} ok, ${batchFailed} failed) | Batch count: ${sentInCurrentBatch}/${WHATSAPP_BATCH_SIZE} | Queued: ${whatsappQueue.length}`
+        );
+      }
+
+      // If more messages are waiting and this batch filled the 10-message quota (or only same-phone follow-ups remain),
+      // the loop top immediately enforces the 5-second interval before the next 10.
+    }
+  } finally {
+    queueNextResumeAt = 0;
+    isProcessingWhatsAppQueue = false;
+    // Safety restart if new items arrived right as loop exited
+    if (whatsappQueue.length > 0) {
+      setImmediate(() => processWhatsAppQueue());
+    }
+  }
+}
+
+/**
+ * Queued Common WhatsApp Dispatcher Function (Rate-Limited: 10 messages per 5 seconds)
+ * Reusable from all backend modules (attendance notifications, late alerts, missed punches, bulk sends).
+ */
+function sendWhatsAppMessage(options) {
+  const normalizedPhone = cleanPhone(options?.recipientPhone);
+  if (!normalizedPhone) {
+    return Promise.reject(new Error("Recipient phone number is missing or invalid"));
+  }
+
+  return new Promise((resolve, reject) => {
+    whatsappQueue.push({
+      options: { ...options, recipientPhone: normalizedPhone },
+      phone: normalizedPhone,
+      enqueuedAt: Date.now(),
+      resolve,
+      reject,
+    });
+    processWhatsAppQueue();
+  });
+}
+
+/**
+ * Low-level HTTP Dispatcher to Wamosy / Meta WhatsApp Gateway (invoked by the batch queue worker)
+ */
+async function dispatchWhatsAppMessageImmediate({ templateId, recipientPhone, recipientName, params, apiKey }) {
   const configuredUrl = (process.env.WHATSAPP_API_URL || "https://wamosy.com/admin-php/aYOUR_API_KEY/sent-message").trim();
   const effectiveApiKey = (apiKey || process.env.WHATSAPP_API_KEY || extractApiKey(configuredUrl) || "").trim();
   const normalizedPhone = cleanPhone(recipientPhone);
@@ -184,12 +383,21 @@ async function sendWhatsAppMessage({ templateId, recipientPhone, recipientName, 
     throw new Error("Recipient phone number is missing or invalid");
   }
 
-  // Format params_json
+  // Format & sanitize params_json
   let paramsJsonStr = "[]";
   if (typeof params === "string") {
-    paramsJsonStr = params;
+    try {
+      const parsedArr = JSON.parse(params);
+      if (Array.isArray(parsedArr)) {
+        paramsJsonStr = JSON.stringify(parsedArr.map(sanitizeTemplateParam));
+      } else {
+        paramsJsonStr = params;
+      }
+    } catch (_) {
+      paramsJsonStr = params;
+    }
   } else if (Array.isArray(params)) {
-    paramsJsonStr = JSON.stringify(params);
+    paramsJsonStr = JSON.stringify(params.map(sanitizeTemplateParam));
   }
 
   // template_id as integer if numeric per specification
@@ -755,6 +963,66 @@ router.get("/logs", (req, res) => {
 });
 
 /**
+ * GET /api/whatsapp/queue-status
+ * Returns live status of the rate-limited WhatsApp batch queue (10 msgs / 5 sec)
+ */
+router.get("/queue-status", (req, res) => {
+  res.json({
+    success: true,
+    queue: getWhatsAppQueueStatus(),
+  });
+});
+
+/**
+ * POST /api/whatsapp/send-bulk
+ * Enqueues multiple WhatsApp messages into the 10-messages / 5-second rate-limited queue
+ */
+router.post("/send-bulk", (req, res) => {
+  try {
+    const { messages, api_key } = req.body || {};
+    if (!Array.isArray(messages) || messages.length === 0) {
+      return res.status(400).json({ success: false, error: "messages array is required" });
+    }
+
+    let queuedCount = 0;
+    let skippedCount = 0;
+
+    for (const msg of messages) {
+      const phone = cleanPhone(msg.recipient_phone || msg.recipientPhone || msg.phone);
+      const tplId = msg.template_id || msg.templateId;
+      if (!phone || !tplId) {
+        skippedCount++;
+        continue;
+      }
+      queuedCount++;
+      sendWhatsAppMessage({
+        templateId: tplId,
+        recipientPhone: phone,
+        recipientName: msg.recipient_name || msg.recipientName || msg.name || "Customer Name",
+        params: msg.params_json ?? msg.params ?? [],
+        apiKey: msg.api_key || api_key,
+      }).catch((err) => console.warn(`[WhatsApp Bulk Queue] Item error (${phone}):`, err.message));
+    }
+
+    const status = getWhatsAppQueueStatus();
+    const estimatedBatches = Math.ceil(status.pendingCount / WHATSAPP_BATCH_SIZE);
+    const estimatedSeconds = Math.max(0, (estimatedBatches - 1) * (WHATSAPP_BATCH_INTERVAL_MS / 1000));
+
+    res.json({
+      success: true,
+      message: `Queued ${queuedCount} WhatsApp message(s) (${WHATSAPP_BATCH_SIZE} messages per ${WHATSAPP_BATCH_INTERVAL_MS / 1000}s).`,
+      queuedCount,
+      skippedCount,
+      estimatedSeconds,
+      queue: status,
+    });
+  } catch (error) {
+    console.error("[WhatsApp Bulk Send Error]:", error.message);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
  * POST /api/whatsapp/send
  * Dispatches a WhatsApp message via the configured Wamosy endpoint
  */
@@ -808,5 +1076,6 @@ module.exports.sendAttendanceWhatsAppNotification = sendAttendanceWhatsAppNotifi
 module.exports.sendLateArrivalWhatsAppNotification = sendLateArrivalWhatsAppNotification;
 module.exports.sendMissedPunchWhatsAppNotification = sendMissedPunchWhatsAppNotification;
 module.exports.hasMissedPunchWhatsAppBeenSent = hasMissedPunchWhatsAppBeenSent;
+module.exports.getWhatsAppQueueStatus = getWhatsAppQueueStatus;
 module.exports.WHATSAPP_TEMPLATES = WHATSAPP_TEMPLATES;
 

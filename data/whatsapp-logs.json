@@ -2375,5 +2375,345 @@
       "error_code": null
     },
     "error": null
+  },
+  {
+    "id": "wa-1796195074016-rl2ew",
+    "timestamp": "2026-12-02T07:04:34.016Z",
+    "endpoint": "https://wamosy.com/a5/sent-message",
+    "template_id": 57,
+    "recipient_phone": "919344449621",
+    "recipient_name": "SUBASH.S",
+    "params_json": "[\"SUBASH.S\",\"Check-In\",\"02 Dec 2026\"]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "success",
+      "message_id": 496,
+      "status": "sent",
+      "message": "Message sent successfully",
+      "error": null,
+      "error_code": null
+    },
+    "error": null
+  },
+  {
+    "id": "wa-1796195075090-ehm9r",
+    "timestamp": "2026-12-02T07:04:35.090Z",
+    "endpoint": "https://wamosy.com/a5/sent-message",
+    "template_id": 57,
+    "recipient_phone": "918099760896",
+    "recipient_name": "DIMPAL GOGOI",
+    "params_json": "[\"DIMPAL GOGOI\",\"Check-In\",\"02 Dec 2026\"]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "success",
+      "message_id": 497,
+      "status": "sent",
+      "message": "Message sent successfully",
+      "error": null,
+      "error_code": null
+    },
+    "error": null
+  },
+  {
+    "id": "wa-1796195076019-qii8n",
+    "timestamp": "2026-12-02T07:04:36.019Z",
+    "endpoint": "https://wamosy.com/a5/sent-message",
+    "template_id": 57,
+    "recipient_phone": "918099629926",
+    "recipient_name": "Bikram Gogoi",
+    "params_json": "[\"Bikram Gogoi\",\"Check-In\",\"02 Dec 2026\"]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "success",
+      "message_id": 498,
+      "status": "sent",
+      "message": "Message sent successfully",
+      "error": null,
+      "error_code": null
+    },
+    "error": null
+  },
+  {
+    "id": "wa-1796195076943-zyosi",
+    "timestamp": "2026-12-02T07:04:36.943Z",
+    "endpoint": "https://wamosy.com/a5/sent-message",
+    "template_id": 57,
+    "recipient_phone": "919344085752",
+    "recipient_name": "BHAGAVATH.M",
+    "params_json": "[\"BHAGAVATH.M\",\"Check-In\",\"02 Dec 2026\"]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "success",
+      "message_id": 499,
+      "status": "sent",
+      "message": "Message sent successfully",
+      "error": null,
+      "error_code": null
+    },
+    "error": null
+  },
+  {
+    "id": "wa-1796195078816-ar4d2",
+    "timestamp": "2026-12-02T07:04:38.816Z",
+    "endpoint": "https://wamosy.com/a5/sent-message",
+    "template_id": 57,
+    "recipient_phone": "919361364033",
+    "recipient_name": "KALAIARASAN.V",
+    "params_json": "[\"KALAIARASAN.V\",\"Check-In\",\"02 Dec 2026\"]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "success",
+      "message_id": 500,
+      "status": "sent",
+      "message": "Message sent successfully",
+      "error": null,
+      "error_code": null
+    },
+    "error": null
+  },
+  {
+    "id": "wa-1796195079779-oh3kr",
+    "timestamp": "2026-12-02T07:04:39.779Z",
+    "endpoint": "https://wamosy.com/a5/sent-message",
+    "template_id": 57,
+    "recipient_phone": "916380932973",
+    "recipient_name": "BATHRINATH S",
+    "params_json": "[\"BATHRINATH S\",\"Check-In\",\"02 Dec 2026\"]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "success",
+      "message_id": 501,
+      "status": "sent",
+      "message": "Message sent successfully",
+      "error": null,
+      "error_code": null
+    },
+    "error": null
+  },
+  {
+    "id": "wa-1796195081315-t2qev",
+    "timestamp": "2026-12-02T07:04:41.315Z",
+    "endpoint": "https://wamosy.com/a5/sent-message",
+    "template_id": 57,
+    "recipient_phone": "919365190894",
+    "recipient_name": "RATNA.A",
+    "params_json": "[\"RATNA.A\",\"Check-In\",\"02 Dec 2026\"]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "success",
+      "message_id": 502,
+      "status": "sent",
+      "message": "Message sent successfully",
+      "error": null,
+      "error_code": null
+    },
+    "error": null
+  },
+  {
+    "id": "wa-1796195082211-o4v9e",
+    "timestamp": "2026-12-02T07:04:42.211Z",
+    "endpoint": "https://wamosy.com/a5/sent-message",
+    "template_id": 57,
+    "recipient_phone": "919365091982",
+    "recipient_name": "BISNU NOLBORIA",
+    "params_json": "[\"BISNU NOLBORIA\",\"Check-In\",\"02 Dec 2026\"]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "success",
+      "message_id": 503,
+      "status": "sent",
+      "message": "Message sent successfully",
+      "error": null,
+      "error_code": null
+    },
+    "error": null
+  },
+  {
+    "id": "wa-1796195083179-ni43q",
+    "timestamp": "2026-12-02T07:04:43.179Z",
+    "endpoint": "https://wamosy.com/a5/sent-message",
+    "template_id": 57,
+    "recipient_phone": "916006476616",
+    "recipient_name": "JIBAKANTA.P",
+    "params_json": "[\"JIBAKANTA.P\",\"Check-In\",\"02 Dec 2026\"]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "success",
+      "message_id": 504,
+      "status": "sent",
+      "message": "Message sent successfully",
+      "error": null,
+      "error_code": null
+    },
+    "error": null
+  },
+  {
+    "id": "wa-1796195084575-jwwqt",
+    "timestamp": "2026-12-02T07:04:44.575Z",
+    "endpoint": "https://wamosy.com/a5/sent-message",
+    "template_id": 57,
+    "recipient_phone": "918974750687",
+    "recipient_name": "GOPAL KUMAR",
+    "params_json": "[\"GOPAL KUMAR\",\"Check-In\",\"02 Dec 2026\"]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "success",
+      "message_id": 505,
+      "status": "sent",
+      "message": "Message sent successfully",
+      "error": null,
+      "error_code": null
+    },
+    "error": null
+  },
+  {
+    "id": "wa-1796195085696-ihovl",
+    "timestamp": "2026-12-02T07:04:45.696Z",
+    "endpoint": "https://wamosy.com/a5/sent-message",
+    "template_id": 57,
+    "recipient_phone": "919943566927",
+    "recipient_name": "NAGALAKSHMI.N",
+    "params_json": "[\"NAGALAKSHMI.N\",\"Check-In\",\"02 Dec 2026\"]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "success",
+      "message_id": 506,
+      "status": "sent",
+      "message": "Message sent successfully",
+      "error": null,
+      "error_code": null
+    },
+    "error": null
+  },
+  {
+    "id": "wa-1796195087008-zwjyj",
+    "timestamp": "2026-12-02T07:04:47.008Z",
+    "endpoint": "https://wamosy.com/a5/sent-message",
+    "template_id": 57,
+    "recipient_phone": "919362321120",
+    "recipient_name": "kaviya",
+    "params_json": "[\"kaviya\",\"Check-In\",\"02 Dec 2026\"]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "success",
+      "message_id": 507,
+      "status": "sent",
+      "message": "Message sent successfully",
+      "error": null,
+      "error_code": null
+    },
+    "error": null
+  },
+  {
+    "id": "wa-1796195088244-8cpt0",
+    "timestamp": "2026-12-02T07:04:48.244Z",
+    "endpoint": "https://wamosy.com/a5/sent-message",
+    "template_id": 57,
+    "recipient_phone": "919048174931",
+    "recipient_name": "CHOW MINTU MUNGLANG",
+    "params_json": "[\"CHOW MINTU MUNGLANG\",\"Check-In\",\"02 Dec 2026\"]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "success",
+      "message_id": 508,
+      "status": "sent",
+      "message": "Message sent successfully",
+      "error": null,
+      "error_code": null
+    },
+    "error": null
+  },
+  {
+    "id": "wa-1796195089136-zh1h4",
+    "timestamp": "2026-12-02T07:04:49.136Z",
+    "endpoint": "https://wamosy.com/a5/sent-message",
+    "template_id": 57,
+    "recipient_phone": "916383681887",
+    "recipient_name": "GANDHI.V",
+    "params_json": "[\"GANDHI.V\",\"Check-In\",\"02 Dec 2026\"]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "success",
+      "message_id": 509,
+      "status": "sent",
+      "message": "Message sent successfully",
+      "error": null,
+      "error_code": null
+    },
+    "error": null
+  },
+  {
+    "id": "wa-1796228584371-8bsda",
+    "timestamp": "2026-12-02T16:23:04.371Z",
+    "endpoint": "https://wamosy.com/a5/sent-message",
+    "template_id": 57,
+    "recipient_phone": "919092289921",
+    "recipient_name": "SUDHAKAR",
+    "params_json": "[\"SUDHAKAR\",\"Check-In\",\"02 Dec 2026\"]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "success",
+      "message_id": 645,
+      "status": "sent",
+      "message": "Message sent successfully",
+      "error": null,
+      "error_code": null
+    },
+    "error": null
+  },
+  {
+    "id": "wa-1796228585382-um90v",
+    "timestamp": "2026-12-02T16:23:05.382Z",
+    "endpoint": "https://wamosy.com/a5/sent-message",
+    "template_id": 57,
+    "recipient_phone": "919535812794",
+    "recipient_name": "AHAMED E ANJUM S",
+    "params_json": "[\"AHAMED E ANJUM S\",\"Check-In\",\"02 Dec 2026\"]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "success",
+      "message_id": 646,
+      "status": "sent",
+      "message": "Message sent successfully",
+      "error": null,
+      "error_code": null
+    },
+    "error": null
+  },
+  {
+    "id": "wa-1796228585927-cxp8v",
+    "timestamp": "2026-12-02T16:23:05.927Z",
+    "endpoint": "https://wamosy.com/a5/sent-message",
+    "template_id": 57,
+    "recipient_phone": "917975087335",
+    "recipient_name": "SUHAIL",
+    "params_json": "[\"SUHAIL\",\"Check-In\",\"02 Dec 2026\"]",
+    "status": "sent",
+    "httpStatus": 200,
+    "response": {
+      "response": "success",
+      "message_id": 647,
+      "status": "sent",
+      "message": "Message sent successfully",
+      "error": null,
+      "error_code": null
+    },
+    "error": null
   }
 ]

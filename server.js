@@ -87,6 +87,7 @@ const {
   sendLateArrivalWhatsAppNotification,
   sendMissedPunchWhatsAppNotification,
   hasMissedPunchWhatsAppBeenSent,
+  getWhatsAppQueueStatus,
 } = whatsappRoutes;
 app.use("/api/whatsapp", whatsappRoutes);
 
@@ -9579,7 +9580,9 @@ async function checkGracePeriodMissedPunches({ tenantId, date, forceResend = fal
         const checkInGraceExceeded = ignoreTimeCutoff || isPastDate || nowMins > checkInGraceDeadline;
 
         if (checkInGraceExceeded && (forceResend || !hasMissedPunchWhatsAppBeenSent(tid, empPhone, targetDate, "Check-In"))) {
-          const waRes = await sendMissedPunchWhatsAppNotification({
+          checkInAlertsSent++;
+          // Enqueue into the rate-limited 10-messages / 5-seconds WhatsApp batch queue (non-blocking)
+          sendMissedPunchWhatsAppNotification({
             tenantId: tid,
             employeeId: emp.id,
             employeeName: emp.name || "Employee",
@@ -9587,10 +9590,8 @@ async function checkGracePeriodMissedPunches({ tenantId, date, forceResend = fal
             missingPunchType: "Check-In",
             date: targetDate,
             forceResend,
-          });
-          if (waRes?.success && !waRes?.skipped) {
-            checkInAlertsSent++;
-          }
+          }).catch((err) => console.warn(`[MissedPunch Queue] Check-In alert error (${emp.name}):`, err.message));
+
           details.push({
             employeeName: emp.name,
             phone: empPhone,
@@ -9598,8 +9599,7 @@ async function checkGracePeriodMissedPunches({ tenantId, date, forceResend = fal
             date: targetDate,
             shiftStart: schedule.shiftStart,
             graceMins: schedule.checkInGraceMins,
-            sent: Boolean(waRes?.success && !waRes?.skipped),
-            error: waRes?.error || null,
+            queued: true,
           });
         }
       }
@@ -9614,7 +9614,9 @@ async function checkGracePeriodMissedPunches({ tenantId, date, forceResend = fal
             checkOutGraceExceeded &&
             (forceResend || (!rec?.missedPunchWaSent && !hasMissedPunchWhatsAppBeenSent(tid, empPhone, targetDate, "Check-Out")))
           ) {
-            const waRes = await sendMissedPunchWhatsAppNotification({
+            checkOutAlertsSent++;
+            // Enqueue into the rate-limited 10-messages / 5-seconds WhatsApp batch queue (non-blocking)
+            sendMissedPunchWhatsAppNotification({
               tenantId: tid,
               employeeId: emp.id,
               employeeName: emp.name || "Employee",
@@ -9622,16 +9624,17 @@ async function checkGracePeriodMissedPunches({ tenantId, date, forceResend = fal
               missingPunchType: "Check-Out",
               date: targetDate,
               forceResend,
-            });
-            if (waRes?.success && !waRes?.skipped) {
-              checkOutAlertsSent++;
-              if (rec) {
-                await ddb.send(new PutCommand({
-                  TableName: COMPANY_TABLES.attendance,
-                  Item: { ...rec, missedPunchWaSent: true, missedPunchWaSentAt: new Date().toISOString() },
-                }));
-              }
-            }
+            })
+              .then(async (waRes) => {
+                if (waRes?.success && !waRes?.skipped && rec) {
+                  await ddb.send(new PutCommand({
+                    TableName: COMPANY_TABLES.attendance,
+                    Item: { ...rec, missedPunchWaSent: true, missedPunchWaSentAt: new Date().toISOString() },
+                  }));
+                }
+              })
+              .catch((err) => console.warn(`[MissedPunch Queue] Check-Out alert error (${emp.name}):`, err.message));
+
             details.push({
               employeeName: emp.name,
               phone: empPhone,
@@ -9639,8 +9642,7 @@ async function checkGracePeriodMissedPunches({ tenantId, date, forceResend = fal
               date: targetDate,
               shiftEnd: schedule.shiftEnd,
               graceMins: schedule.checkOutGraceMins,
-              sent: Boolean(waRes?.success && !waRes?.skipped),
-              error: waRes?.error || null,
+              queued: true,
             });
           }
         }
@@ -9658,7 +9660,8 @@ async function checkGracePeriodMissedPunches({ tenantId, date, forceResend = fal
           (ignoreTimeCutoff || nowMins > checkOutGraceDeadline) &&
           (forceResend || (!prevRec.missedPunchWaSent && !hasMissedPunchWhatsAppBeenSent(tid, empPhone, yesterdayStr, "Check-Out")))
         ) {
-          const waRes = await sendMissedPunchWhatsAppNotification({
+          checkOutAlertsSent++;
+          sendMissedPunchWhatsAppNotification({
             tenantId: tid,
             employeeId: emp.id,
             employeeName: emp.name || "Employee",
@@ -9666,14 +9669,17 @@ async function checkGracePeriodMissedPunches({ tenantId, date, forceResend = fal
             missingPunchType: "Check-Out",
             date: yesterdayStr,
             forceResend,
-          });
-          if (waRes?.success && !waRes?.skipped) {
-            checkOutAlertsSent++;
-            await ddb.send(new PutCommand({
-              TableName: COMPANY_TABLES.attendance,
-              Item: { ...prevRec, missedPunchWaSent: true, missedPunchWaSentAt: new Date().toISOString() },
-            }));
-          }
+          })
+            .then(async (waRes) => {
+              if (waRes?.success && !waRes?.skipped) {
+                await ddb.send(new PutCommand({
+                  TableName: COMPANY_TABLES.attendance,
+                  Item: { ...prevRec, missedPunchWaSent: true, missedPunchWaSentAt: new Date().toISOString() },
+                }));
+              }
+            })
+            .catch((err) => console.warn(`[MissedPunch Queue] Overnight Check-Out alert error (${emp.name}):`, err.message));
+
           details.push({
             employeeName: emp.name,
             phone: empPhone,
@@ -9681,16 +9687,16 @@ async function checkGracePeriodMissedPunches({ tenantId, date, forceResend = fal
             date: yesterdayStr,
             shiftEnd: schedule.shiftEnd,
             graceMins: schedule.checkOutGraceMins,
-            sent: Boolean(waRes?.success && !waRes?.skipped),
-            error: waRes?.error || null,
+            queued: true,
           });
         }
       }
     }
 
     if (checkInAlertsSent > 0 || checkOutAlertsSent > 0) {
+      const qStatus = getWhatsAppQueueStatus();
       console.log(
-        `[MissedPunch Grace Monitor] Dispatched ${checkInAlertsSent} Check-In and ${checkOutAlertsSent} Check-Out missed-punch WhatsApp alert(s) for ${targetDate}.`
+        `[MissedPunch Grace Monitor] Enqueued ${checkInAlertsSent} Check-In and ${checkOutAlertsSent} Check-Out missed-punch WhatsApp alert(s) for ${targetDate} (${qStatus.batchSize} msgs / ${qStatus.intervalMs / 1000}s).`
       );
     }
 
@@ -9698,9 +9704,10 @@ async function checkGracePeriodMissedPunches({ tenantId, date, forceResend = fal
       success: true,
       date: targetDate,
       istTime: `${String(istNow.getUTCHours()).padStart(2, "0")}:${String(istNow.getUTCMinutes()).padStart(2, "0")} IST`,
-      checkInAlertsSent,
-      checkOutAlertsSent,
-      sentCount: checkInAlertsSent + checkOutAlertsSent,
+      checkInAlertsQueued: checkInAlertsSent,
+      checkOutAlertsQueued: checkOutAlertsSent,
+      queuedCount: checkInAlertsSent + checkOutAlertsSent,
+      queue: getWhatsAppQueueStatus(),
       details,
     };
   } catch (err) {
