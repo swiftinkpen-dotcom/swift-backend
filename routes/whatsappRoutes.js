@@ -40,42 +40,42 @@ function saveLogs(logs) {
  */
 const WHATSAPP_TEMPLATES = [
   {
-    template_id: "55",
-    name: "attendance_success",
+    template_id: "66",
+    name: "attendance_success_ut",
     title: "Attendance Marked Successfully",
     category: "Utility",
     language: "English (US)",
     meta_status: "Approved",
     body: "Dear {{1}}, Your attendance has been successfully recorded. Date: {{2}} Punch Time: {{3}} Status: {{4}} Thank you, HR Department",
-    params_json: "[\"Employee Name\",\"01 Dec 2026\",\"09:15 AM\",\"Checked In (Present)\"]",
+    params_json: "[\"Employee Name\",\"03 Dec 2026\",\"09:15 AM\",\"Check-In (Present)\"]",
     params_count: 4,
-    sample_params: ["Employee Name", "01 Dec 2026", "09:15 AM", "Checked In (Present)"],
+    sample_params: ["Employee Name", "03 Dec 2026", "09:15 AM", "Check-In (Present)"],
     description: "Automatically notifies employees on WhatsApp whenever their attendance is registered in the database."
   },
   {
-    template_id: "56",
-    name: "late_arrival_notification",
+    template_id: "65",
+    name: "late_arrival_notification_ut",
     title: "Late Arrival Notification",
     category: "Utility",
     language: "English (US)",
     meta_status: "Approved",
     body: "Dear {{1}}, Your check-in time on {{2}} was {{3}}, which is later than your scheduled shift start time of {{4}}. Please check your attendance details in the HRMS App. Regards, HR Department",
-    params_json: "[\"Employee Name\",\"01 Dec 2026\",\"09:42 AM\",\"09:00 AM\"]",
+    params_json: "[\"Employee Name\",\"03 Dec 2026\",\"09:42 AM\",\"09:00 AM\"]",
     params_count: 4,
-    sample_params: ["Employee Name", "01 Dec 2026", "09:42 AM", "09:00 AM"],
+    sample_params: ["Employee Name", "03 Dec 2026", "09:42 AM", "09:00 AM"],
     description: "Automatically notifies employees on WhatsApp when their check-in time is later than their scheduled shift start time."
   },
   {
-    template_id: "57",
-    name: "missed_punch",
+    template_id: "64",
+    name: "missed_punch_ut",
     title: "Missed Punch Notification",
     category: "Utility",
     language: "English (US)",
     meta_status: "Approved",
     body: "Dear {{1}}, Our attendance system shows that your {{2}} punch is missing for {{3}}. Please submit a missed-punch regularization request through the HRMS Mobile App. Regards, HR Department",
-    params_json: "[\"Employee Name\",\"Check-Out\",\"02 Dec 2026\"]",
+    params_json: "[\"Employee Name\",\"Check-Out\",\"03 Dec 2026\"]",
     params_count: 3,
-    sample_params: ["Employee Name", "Check-Out", "02 Dec 2026"],
+    sample_params: ["Employee Name", "Check-Out", "03 Dec 2026"],
     description: "Automatically notifies employees on WhatsApp when a Check-In or Check-Out punch is missing so they can submit a regularization request."
   },
   {
@@ -567,7 +567,7 @@ async function dispatchWhatsAppMessageImmediate({ templateId, recipientPhone, re
 // In-memory deduplication cache for automatic attendance WhatsApp notifications
 const recentAttendanceWaCache = new Map();
 const ATTENDANCE_WA_DEDUP_MS = 2 * 60 * 1000; // 2 minutes cooldown for identical punch event
-const ATTENDANCE_TEMPLATE_ID = process.env.WHATSAPP_ATTENDANCE_TEMPLATE_ID || "55";
+const ATTENDANCE_TEMPLATE_ID = process.env.WHATSAPP_ATTENDANCE_TEMPLATE_ID || "66";
 
 function formatAttendanceDateForWhatsApp(dateInput) {
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -647,7 +647,7 @@ function formatAttendanceStatusForWhatsApp(rawStatus, punchEvent) {
 
 /**
  * Automatic WhatsApp Attendance Confirmation Dispatcher
- * Uses Meta-approved Wamosy template_id "55" (attendance_success):
+ * Uses Meta-approved Wamosy template_id "66" (attendance_success_ut):
  *   Dear {{1}}, Your attendance has been successfully recorded.
  *   Date: {{2}} Punch Time: {{3}} Status: {{4}} Thank you, HR Department
  */
@@ -718,11 +718,11 @@ async function sendAttendanceWhatsAppNotification({
 // In-memory per-day deduplication cache for Late Arrival WhatsApp alerts
 const recentLateArrivalWaCache = new Map();
 const LATE_ARRIVAL_WA_DEDUP_MS = 12 * 60 * 60 * 1000; // Once per day per employee
-const LATE_ARRIVAL_TEMPLATE_ID = process.env.WHATSAPP_LATE_ARRIVAL_TEMPLATE_ID || "56";
+const LATE_ARRIVAL_TEMPLATE_ID = process.env.WHATSAPP_LATE_ARRIVAL_TEMPLATE_ID || "65";
 
 /**
  * Automatic WhatsApp Late Arrival Notification Dispatcher
- * Uses Meta-approved Wamosy template_id "56" (late_arrival_notification):
+ * Uses Meta-approved Wamosy template_id "65" (late_arrival_notification_ut):
  *   Dear {{1}}, Your check-in time on {{2}} was {{3}}, which is later than your
  *   scheduled shift start time of {{4}}. Please check your attendance details
  *   in the HRMS App. Regards, HR Department
@@ -793,7 +793,7 @@ async function sendLateArrivalWhatsAppNotification({
 const MISSED_PUNCH_SENT_FILE = path.join(__dirname, "../data/missed-punch-wa-sent.json");
 const recentMissedPunchWaCache = new Map();
 const MISSED_PUNCH_WA_DEDUP_MS = 18 * 60 * 60 * 1000; // Once per day per punch type per employee
-const MISSED_PUNCH_TEMPLATE_ID = process.env.WHATSAPP_MISSED_PUNCH_TEMPLATE_ID || "57";
+const MISSED_PUNCH_TEMPLATE_ID = process.env.WHATSAPP_MISSED_PUNCH_TEMPLATE_ID || "64";
 
 function loadMissedPunchSentMap() {
   try {
@@ -855,7 +855,7 @@ function hasMissedPunchWhatsAppBeenSent(tenantId, recipientPhone, date, missingP
 
 /**
  * Automatic WhatsApp Missed Punch Notification Dispatcher
- * Uses Meta-approved Wamosy template_id "57" (missed_punch):
+ * Uses Meta-approved Wamosy template_id "64" (missed_punch_ut):
  *   Dear {{1}}, Our attendance system shows that your {{2}} punch is missing for {{3}}.
  *   Please submit a missed-punch regularization request through the HRMS Mobile App.
  *   Regards, HR Department
