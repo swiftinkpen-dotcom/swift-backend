@@ -93,7 +93,11 @@ app.use("/api/whatsapp", whatsappRoutes);
 
 function parseTimeStrToMinutes(raw) {
   if (!raw) return null;
-  const str = String(raw).trim();
+  let str = String(raw).trim().replace(/[\u202F\u00A0]/g, " ");
+  if (str.includes("T")) {
+    const part = str.split("T")[1];
+    if (part) str = part.split(".")[0].replace(/Z$/i, "").trim();
+  }
   const ampmMatch = str.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)$/i);
   if (ampmMatch) {
     let h = parseInt(ampmMatch[1], 10);
@@ -112,6 +116,8 @@ function parseTimeStrToMinutes(raw) {
 
 async function resolveEmployeeShiftForDate(tenantId, targetEmp, dateStr) {
   let shiftStart = targetEmp?.shiftStart || "";
+  let shiftEnd = targetEmp?.shiftEnd || "";
+  let halfDayLoginTime = targetEmp?.halfDayLoginTime || "";
   let graceRaw = targetEmp?.graceTime || "";
 
   try {
@@ -133,10 +139,15 @@ async function resolveEmployeeShiftForDate(tenantId, targetEmp, dateStr) {
         const rosItem = rosRes.Item;
         if (rosItem) {
           if (rosItem.shiftStart) shiftStart = rosItem.shiftStart;
-          if (rosItem.shiftId) {
+          if (rosItem.shiftEnd) shiftEnd = rosItem.shiftEnd;
+          if (rosItem.halfDayLoginTime) halfDayLoginTime = rosItem.halfDayLoginTime;
+          if (rosItem.graceTime) graceRaw = rosItem.graceTime;
+          if (rosItem.shiftId && rosItem.shiftId !== "off") {
             const rosShift = shifts.find((s) => s.id === rosItem.shiftId || s.name === rosItem.shiftId);
             if (rosShift) {
               if (!shiftStart && rosShift.start) shiftStart = rosShift.start;
+              if (!shiftEnd && rosShift.end) shiftEnd = rosShift.end;
+              if (!halfDayLoginTime && rosShift.halfDayLoginTime) halfDayLoginTime = rosShift.halfDayLoginTime;
               if (!graceRaw && rosShift.graceTime) graceRaw = rosShift.graceTime;
             }
           }
@@ -144,29 +155,36 @@ async function resolveEmployeeShiftForDate(tenantId, targetEmp, dateStr) {
       } catch (_) {}
     }
 
-    // 2. Employee's assigned shift
+    // 2. Employee's assigned shift (takes priority over stale string if shift object exists)
     if (targetEmp?.shiftId) {
       const assignedShift = shifts.find((s) => s.id === targetEmp.shiftId || s.name === targetEmp.shiftId);
       if (assignedShift) {
-        if (!shiftStart && assignedShift.start) shiftStart = assignedShift.start;
+        if (assignedShift.start) shiftStart = assignedShift.start;
+        if (assignedShift.end) shiftEnd = assignedShift.end;
+        if (!halfDayLoginTime && assignedShift.halfDayLoginTime) halfDayLoginTime = assignedShift.halfDayLoginTime;
         if (!graceRaw && assignedShift.graceTime) graceRaw = assignedShift.graceTime;
       }
     }
 
     // 3. Employee's branch shift fallback
-    if (!shiftStart && targetEmp?.branchId) {
+    if ((!shiftStart || !shiftEnd) && targetEmp?.branchId) {
       const branch = branches.find((b) => b.id === targetEmp.branchId);
-      if (branch?.shiftStart) shiftStart = branch.shiftStart;
+      if (!shiftStart && branch?.shiftStart) shiftStart = branch.shiftStart;
+      if (!shiftEnd && branch?.shiftEnd) shiftEnd = branch.shiftEnd;
     }
 
     // 4. Company default first shift fallback
     if (!shiftStart && shifts[0]?.start) shiftStart = shifts[0].start;
+    if (!shiftEnd && shifts[0]?.end) shiftEnd = shifts[0].end;
+    if (!halfDayLoginTime && shifts[0]?.halfDayLoginTime) halfDayLoginTime = shifts[0].halfDayLoginTime;
     if (!graceRaw && shifts[0]?.graceTime) graceRaw = shifts[0].graceTime;
   } catch (err) {
     console.warn("[Shift Resolve] Non-fatal lookup warning:", err.message);
   }
 
   const finalShiftStart = shiftStart || "09:00";
+  const finalShiftEnd = shiftEnd || "18:00";
+  const finalHalfDayTime = halfDayLoginTime || "12:00";
   const finalGraceMins =
     String(graceRaw).toLowerCase() === "always"
       ? Infinity
@@ -174,7 +192,88 @@ async function resolveEmployeeShiftForDate(tenantId, targetEmp, dateStr) {
       ? parseInt(String(graceRaw), 10) || 0
       : 15;
 
-  return { shiftStart: finalShiftStart, graceMins: finalGraceMins };
+  return {
+    shiftStart: finalShiftStart,
+    shiftEnd: finalShiftEnd,
+    halfDayLoginTime: finalHalfDayTime,
+    graceMins: finalGraceMins,
+  };
+}
+
+/**
+ * Re-evaluates a check-in punch against actual 12h/24h shift timings so older APKs
+ * that fail to parse "AM"/"PM" shift end times never store false "invalid_punch" / "absent" status.
+ */
+function reevaluateAttendanceCheckInAgainstShift(item, schedule) {
+  const inStr = item.clockIn || item.checkIn;
+  if (!inStr) return item;
+
+  const startMins = parseTimeStrToMinutes(schedule.shiftStart) ?? 540;
+  const endMins = parseTimeStrToMinutes(schedule.shiftEnd) ?? 1080;
+  const halfMinsRaw = parseTimeStrToMinutes(schedule.halfDayLoginTime) ?? 720;
+  const rawPunchMins = parseTimeStrToMinutes(inStr);
+  if (rawPunchMins === null) return item;
+
+  const isOvernight = endMins <= startMins;
+  const effectiveShiftEnd = isOvernight ? endMins + 1440 : endMins;
+  let effectivePunch = rawPunchMins;
+  if (isOvernight && rawPunchMins < startMins) {
+    effectivePunch = rawPunchMins + 1440;
+  } else if (!isOvernight && startMins < 360 && rawPunchMins >= 1200) {
+    effectivePunch = rawPunchMins - 1440;
+  }
+
+  // Only repair if check-in genuinely falls BEFORE the real shift end
+  if (effectivePunch >= effectiveShiftEnd) {
+    return item;
+  }
+
+  let effectiveHalfDay;
+  if (isOvernight) {
+    if (halfMinsRaw > startMins && halfMinsRaw < effectiveShiftEnd) effectiveHalfDay = halfMinsRaw;
+    else if (halfMinsRaw + 1440 > startMins && halfMinsRaw + 1440 < effectiveShiftEnd) effectiveHalfDay = halfMinsRaw + 1440;
+    else effectiveHalfDay = Math.round((startMins + effectiveShiftEnd) / 2);
+  } else {
+    if (halfMinsRaw > startMins && halfMinsRaw < effectiveShiftEnd) effectiveHalfDay = halfMinsRaw;
+    else effectiveHalfDay = Math.round((startMins + effectiveShiftEnd) / 2);
+  }
+
+  const graceMins = Number.isFinite(schedule.graceMins) ? schedule.graceMins : 9999;
+  const cutoffMins = startMins + graceMins;
+
+  let nextStatus = "present";
+  let nextPunctuality = "on-time";
+  let nextLateBy = undefined;
+
+  if (graceMins >= 9999) {
+    nextStatus = "present";
+    nextPunctuality = "within-grace";
+    nextLateBy = 0;
+  } else if (effectivePunch < effectiveHalfDay) {
+    if (effectivePunch <= cutoffMins) {
+      nextStatus = "present";
+      nextPunctuality = effectivePunch <= startMins ? "on-time" : "within-grace";
+    } else {
+      nextStatus = "late";
+      nextPunctuality = "late";
+      nextLateBy = effectivePunch - startMins;
+    }
+  } else {
+    nextStatus = "halfday";
+    nextPunctuality = "half-day";
+    nextLateBy = Math.max(0, effectivePunch - effectiveHalfDay);
+  }
+
+  // If missed checkout / auto-closed, preserve missed-out penalty rule accurately
+  const hasRealOut = Boolean((item.clockOut || item.checkOut) && !(item.clockOut === "22:00" && item.isAutoClosed));
+  if ((item.isMissedCheckout || item.isAutoClosed) && !hasRealOut) {
+    nextStatus = nextStatus === "late" ? "absent" : "halfday";
+  }
+
+  const next = { ...item, status: nextStatus, punctuality: nextPunctuality };
+  if (nextLateBy !== undefined) next.lateBy = nextLateBy;
+  else delete next.lateBy;
+  return next;
 }
 
 /**
@@ -3468,7 +3567,37 @@ app.post("/api/companies/mutate", async (req, res) => {
       } catch (_) {}
     }
 
-    await ddb.send(new PutCommand({ TableName: tableName, Item: item }));
+    // Guard against legacy mobile APKs sending false "invalid_punch" + "absent" due to 12h AM/PM shift parsing
+    let itemToSave = item;
+    if (
+      table === "attendance" &&
+      !item.regularized &&
+      (item.clockIn || item.checkIn) &&
+      (item.punctuality === "invalid_punch" ||
+        (item.status === "absent" && prevAttendanceItem?.punctuality === "invalid_punch"))
+    ) {
+      try {
+        const allEmployees = await getTenantItems(COMPANY_TABLES.employees, item.tenantId);
+        const targetEmp = allEmployees.find(
+          (e) =>
+            e.id === item.employeeId ||
+            e.empCode === item.employeeId ||
+            (item.empCode && e.empCode === item.empCode)
+        );
+        const schedule = await resolveEmployeeShiftForDate(item.tenantId, targetEmp, item.date);
+        const sanitized = reevaluateAttendanceCheckInAgainstShift(item, schedule);
+        if (sanitized.punctuality !== "invalid_punch") {
+          console.log(
+            `[Mutate] Re-evaluated false invalid_punch for ${item.employeeName || item.employeeId} on ${item.date}: ${item.clockIn || item.checkIn} => status=${sanitized.status}, punctuality=${sanitized.punctuality}`
+          );
+          itemToSave = sanitized;
+        }
+      } catch (sanErr) {
+        console.warn("[Mutate attendance] Shift re-evaluation warning:", sanErr.message);
+      }
+    }
+
+    await ddb.send(new PutCommand({ TableName: tableName, Item: itemToSave }));
 
     // If leave record was mutated to 'Approved', deduct leave balance from employee
     if (table === 'leaves' && item.status === 'Approved' && item.employeeId && item.tenantId) {
@@ -4398,10 +4527,8 @@ async function processAndSavePunch({ tenantId, employeeId, timestamp, state, pun
       const shiftStartStr = emp?.shiftStart || compCfg.shifts?.[0]?.start || "09:00";
       const graceRaw = emp?.graceTime || compCfg.shifts?.[0]?.graceTime || "15";
       const graceMins = graceRaw === "always" ? 9999 : (parseInt(String(graceRaw), 10) || 0);
-      const [sH, sM] = shiftStartStr.split(":").map(Number);
-      const [pH, pM] = checkIn.split(":").map(Number);
-      const startTotal = (sH || 9) * 60 + (sM || 0);
-      const punchTotal = (pH || 0) * 60 + (pM || 0);
+      const startTotal = parseTimeStrToMinutes(shiftStartStr) ?? 540;
+      const punchTotal = parseTimeStrToMinutes(checkIn) ?? 0;
 
       if (punchTotal > startTotal + graceMins) {
         const lateMinutes = punchTotal - startTotal;
