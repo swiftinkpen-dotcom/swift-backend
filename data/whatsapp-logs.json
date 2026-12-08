@@ -1,1045 +1,5 @@
 [
   {
-    "id": "wa-1796724747864-nodks",
-    "timestamp": "2026-12-08T10:12:27.864Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "917305865389",
-    "recipient_name": "J.NARAYANI",
-    "params_json": "[\"J.NARAYANI\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22023,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796724749203-fv1v4",
-    "timestamp": "2026-12-08T10:12:29.203Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "919047794289",
-    "recipient_name": "M RANI",
-    "params_json": "[\"M RANI\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22025,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796724749206-zmivq",
-    "timestamp": "2026-12-08T10:12:29.206Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "919363287554",
-    "recipient_name": "Priyanka R.S",
-    "params_json": "[\"Priyanka R.S\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22024,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796724865674-zbwzh",
-    "timestamp": "2026-12-08T10:14:25.674Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "917639024478",
-    "recipient_name": "PREETHA",
-    "params_json": "[\"PREETHA\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22040,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796724867500-dtihp",
-    "timestamp": "2026-12-08T10:14:27.500Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "917305865389",
-    "recipient_name": "J.NARAYANI",
-    "params_json": "[\"J.NARAYANI\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22047,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796724868061-0ntt5",
-    "timestamp": "2026-12-08T10:14:28.061Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "919047794289",
-    "recipient_name": "M RANI",
-    "params_json": "[\"M RANI\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22048,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796724868064-stq5t",
-    "timestamp": "2026-12-08T10:14:28.064Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "919363287554",
-    "recipient_name": "Priyanka R.S",
-    "params_json": "[\"Priyanka R.S\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22049,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796724985662-7p9dv",
-    "timestamp": "2026-12-08T10:16:25.662Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "917639024478",
-    "recipient_name": "PREETHA",
-    "params_json": "[\"PREETHA\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22064,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796724987417-pza86",
-    "timestamp": "2026-12-08T10:16:27.417Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "917305865389",
-    "recipient_name": "J.NARAYANI",
-    "params_json": "[\"J.NARAYANI\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22071,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796724988041-8u0gl",
-    "timestamp": "2026-12-08T10:16:28.041Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "919363287554",
-    "recipient_name": "Priyanka R.S",
-    "params_json": "[\"Priyanka R.S\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22072,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796724988071-q6n24",
-    "timestamp": "2026-12-08T10:16:28.071Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "919047794289",
-    "recipient_name": "M RANI",
-    "params_json": "[\"M RANI\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22073,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796725107348-lj529",
-    "timestamp": "2026-12-08T10:18:27.348Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "917639024478",
-    "recipient_name": "PREETHA",
-    "params_json": "[\"PREETHA\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22088,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796725109048-p31ri",
-    "timestamp": "2026-12-08T10:18:29.048Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "917305865389",
-    "recipient_name": "J.NARAYANI",
-    "params_json": "[\"J.NARAYANI\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22095,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796725109896-g6h3w",
-    "timestamp": "2026-12-08T10:18:29.896Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "919363287554",
-    "recipient_name": "Priyanka R.S",
-    "params_json": "[\"Priyanka R.S\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22097,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796725109899-t0tdu",
-    "timestamp": "2026-12-08T10:18:29.899Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "919047794289",
-    "recipient_name": "M RANI",
-    "params_json": "[\"M RANI\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22096,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796725226622-w494z",
-    "timestamp": "2026-12-08T10:20:26.622Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "917639024478",
-    "recipient_name": "PREETHA",
-    "params_json": "[\"PREETHA\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22112,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796725228961-mr8nm",
-    "timestamp": "2026-12-08T10:20:28.961Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "919047794289",
-    "recipient_name": "M RANI",
-    "params_json": "[\"M RANI\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22118,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796725228980-eto3p",
-    "timestamp": "2026-12-08T10:20:28.980Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "917305865389",
-    "recipient_name": "J.NARAYANI",
-    "params_json": "[\"J.NARAYANI\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22119,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796725229806-d7u12",
-    "timestamp": "2026-12-08T10:20:29.806Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "919363287554",
-    "recipient_name": "Priyanka R.S",
-    "params_json": "[\"Priyanka R.S\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22121,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796725345926-81p59",
-    "timestamp": "2026-12-08T10:22:25.926Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "917639024478",
-    "recipient_name": "PREETHA",
-    "params_json": "[\"PREETHA\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22136,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796725347597-ukkya",
-    "timestamp": "2026-12-08T10:22:27.597Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "917305865389",
-    "recipient_name": "J.NARAYANI",
-    "params_json": "[\"J.NARAYANI\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22143,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796725348089-3wxst",
-    "timestamp": "2026-12-08T10:22:28.089Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "919047794289",
-    "recipient_name": "M RANI",
-    "params_json": "[\"M RANI\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22144,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796725348153-m10g1",
-    "timestamp": "2026-12-08T10:22:28.153Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "919363287554",
-    "recipient_name": "Priyanka R.S",
-    "params_json": "[\"Priyanka R.S\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22145,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796726107803-zhcav",
-    "timestamp": "2026-12-08T10:35:07.803Z",
-    "endpoint": "https://wamosy.com/a5/sent-message",
-    "template_id": 64,
-    "recipient_phone": "919361016097",
-    "recipient_name": "hhh",
-    "params_json": "[\"hhh\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "sent",
-    "httpStatus": 200,
-    "response": {
-      "response": "success",
-      "message_id": 22220,
-      "status": "sent",
-      "message": "Message sent successfully",
-      "error": null,
-      "error_code": null
-    },
-    "error": null
-  },
-  {
-    "id": "wa-1796726109465-0e63f",
-    "timestamp": "2026-12-08T10:35:09.465Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "917639024478",
-    "recipient_name": "PREETHA",
-    "params_json": "[\"PREETHA\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22229,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796726110110-6nmzg",
-    "timestamp": "2026-12-08T10:35:10.110Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "917305865389",
-    "recipient_name": "J.NARAYANI",
-    "params_json": "[\"J.NARAYANI\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22230,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796726110113-e3h01",
-    "timestamp": "2026-12-08T10:35:10.113Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "919363287554",
-    "recipient_name": "Priyanka R.S",
-    "params_json": "[\"Priyanka R.S\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22231,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796726110133-cm1ui",
-    "timestamp": "2026-12-08T10:35:10.133Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "919047794289",
-    "recipient_name": "M RANI",
-    "params_json": "[\"M RANI\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22232,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796726212842-7kw0w",
-    "timestamp": "2026-12-08T10:36:52.842Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "917639024478",
-    "recipient_name": "PREETHA",
-    "params_json": "[\"PREETHA\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22248,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796726214584-73zr2",
-    "timestamp": "2026-12-08T10:36:54.585Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "917305865389",
-    "recipient_name": "J.NARAYANI",
-    "params_json": "[\"J.NARAYANI\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22255,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796726215212-7k61o",
-    "timestamp": "2026-12-08T10:36:55.212Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "919047794289",
-    "recipient_name": "M RANI",
-    "params_json": "[\"M RANI\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22256,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796726215862-q8g6h",
-    "timestamp": "2026-12-08T10:36:55.862Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "919363287554",
-    "recipient_name": "Priyanka R.S",
-    "params_json": "[\"Priyanka R.S\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22257,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796726334994-j3sj6",
-    "timestamp": "2026-12-08T10:38:54.994Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "917639024478",
-    "recipient_name": "PREETHA",
-    "params_json": "[\"PREETHA\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22272,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796726336710-fq32i",
-    "timestamp": "2026-12-08T10:38:56.710Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "917305865389",
-    "recipient_name": "J.NARAYANI",
-    "params_json": "[\"J.NARAYANI\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22279,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796726337178-krqj3",
-    "timestamp": "2026-12-08T10:38:57.178Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "919363287554",
-    "recipient_name": "Priyanka R.S",
-    "params_json": "[\"Priyanka R.S\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22281,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796726337185-e9s2x",
-    "timestamp": "2026-12-08T10:38:57.185Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "919047794289",
-    "recipient_name": "M RANI",
-    "params_json": "[\"M RANI\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22280,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796726455631-71hhv",
-    "timestamp": "2026-12-08T10:40:55.631Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "917639024478",
-    "recipient_name": "PREETHA",
-    "params_json": "[\"PREETHA\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22296,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796726457392-wg2w5",
-    "timestamp": "2026-12-08T10:40:57.392Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "917305865389",
-    "recipient_name": "J.NARAYANI",
-    "params_json": "[\"J.NARAYANI\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22303,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796726457898-5svgb",
-    "timestamp": "2026-12-08T10:40:57.898Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "919363287554",
-    "recipient_name": "Priyanka R.S",
-    "params_json": "[\"Priyanka R.S\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22304,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796726457922-z7u02",
-    "timestamp": "2026-12-08T10:40:57.922Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "919047794289",
-    "recipient_name": "M RANI",
-    "params_json": "[\"M RANI\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22305,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796726574005-4s476",
-    "timestamp": "2026-12-08T10:42:54.005Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "917639024478",
-    "recipient_name": "PREETHA",
-    "params_json": "[\"PREETHA\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22320,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796726575980-ggmye",
-    "timestamp": "2026-12-08T10:42:55.980Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "917305865389",
-    "recipient_name": "J.NARAYANI",
-    "params_json": "[\"J.NARAYANI\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22327,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796726576433-283td",
-    "timestamp": "2026-12-08T10:42:56.433Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "919047794289",
-    "recipient_name": "M RANI",
-    "params_json": "[\"M RANI\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22328,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796726576470-396pd",
-    "timestamp": "2026-12-08T10:42:56.470Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "919363287554",
-    "recipient_name": "Priyanka R.S",
-    "params_json": "[\"Priyanka R.S\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22329,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796726692787-q3ibf",
-    "timestamp": "2026-12-08T10:44:52.787Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "917639024478",
-    "recipient_name": "PREETHA",
-    "params_json": "[\"PREETHA\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22344,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796726694430-gllaa",
-    "timestamp": "2026-12-08T10:44:54.430Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "917305865389",
-    "recipient_name": "J.NARAYANI",
-    "params_json": "[\"J.NARAYANI\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22351,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796726695394-ieh7f",
-    "timestamp": "2026-12-08T10:44:55.394Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "919363287554",
-    "recipient_name": "Priyanka R.S",
-    "params_json": "[\"Priyanka R.S\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22353,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796726695954-vgryg",
-    "timestamp": "2026-12-08T10:44:55.954Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "919047794289",
-    "recipient_name": "M RANI",
-    "params_json": "[\"M RANI\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22352,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796726811968-jyx4m",
-    "timestamp": "2026-12-08T10:46:51.968Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "917639024478",
-    "recipient_name": "PREETHA",
-    "params_json": "[\"PREETHA\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22368,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796726813677-c4q1z",
-    "timestamp": "2026-12-08T10:46:53.677Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "917305865389",
-    "recipient_name": "J.NARAYANI",
-    "params_json": "[\"J.NARAYANI\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22375,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796726814177-tzhib",
-    "timestamp": "2026-12-08T10:46:54.177Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "919363287554",
-    "recipient_name": "Priyanka R.S",
-    "params_json": "[\"Priyanka R.S\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22376,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
-    "id": "wa-1796726814250-7eza7",
-    "timestamp": "2026-12-08T10:46:54.250Z",
-    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
-    "template_id": 64,
-    "recipient_phone": "919047794289",
-    "recipient_name": "M RANI",
-    "params_json": "[\"M RANI\",\"Check-In\",\"08 Dec 2026\"]",
-    "status": "failed",
-    "httpStatus": 200,
-    "response": {
-      "response": "error",
-      "message_id": 22377,
-      "status": "failed",
-      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
-      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
-      "error_code": "BLOCKED_NO_WA"
-    },
-    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
-  },
-  {
     "id": "wa-1796726932420-05t9v",
     "timestamp": "2026-12-08T10:48:52.420Z",
     "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
@@ -3992,6 +2952,1046 @@
     "response": {
       "response": "error",
       "message_id": 23278,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796731445885-1jdb7",
+    "timestamp": "2026-12-08T12:04:05.885Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "917639024478",
+    "recipient_name": "PREETHA",
+    "params_json": "[\"PREETHA\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23293,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796731447544-9kahw",
+    "timestamp": "2026-12-08T12:04:07.544Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "917305865389",
+    "recipient_name": "J.NARAYANI",
+    "params_json": "[\"J.NARAYANI\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23300,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796731448061-ndewp",
+    "timestamp": "2026-12-08T12:04:08.061Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "919363287554",
+    "recipient_name": "Priyanka R.S",
+    "params_json": "[\"Priyanka R.S\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23301,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796731448075-xet7s",
+    "timestamp": "2026-12-08T12:04:08.075Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "919047794289",
+    "recipient_name": "M RANI",
+    "params_json": "[\"M RANI\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23302,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796731566094-6qpm9",
+    "timestamp": "2026-12-08T12:06:06.094Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "917639024478",
+    "recipient_name": "PREETHA",
+    "params_json": "[\"PREETHA\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23329,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796731567733-9jg1b",
+    "timestamp": "2026-12-08T12:06:07.733Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "917305865389",
+    "recipient_name": "J.NARAYANI",
+    "params_json": "[\"J.NARAYANI\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23336,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796731568452-mbsuj",
+    "timestamp": "2026-12-08T12:06:08.452Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "919047794289",
+    "recipient_name": "M RANI",
+    "params_json": "[\"M RANI\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23338,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796731568461-49z5f",
+    "timestamp": "2026-12-08T12:06:08.461Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "919363287554",
+    "recipient_name": "Priyanka R.S",
+    "params_json": "[\"Priyanka R.S\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23337,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796731686238-1y8cr",
+    "timestamp": "2026-12-08T12:08:06.239Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "917639024478",
+    "recipient_name": "PREETHA",
+    "params_json": "[\"PREETHA\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23353,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796731687900-objuk",
+    "timestamp": "2026-12-08T12:08:07.900Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "917305865389",
+    "recipient_name": "J.NARAYANI",
+    "params_json": "[\"J.NARAYANI\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23360,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796731688348-s11lf",
+    "timestamp": "2026-12-08T12:08:08.348Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "919047794289",
+    "recipient_name": "M RANI",
+    "params_json": "[\"M RANI\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23361,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796731688400-38e7u",
+    "timestamp": "2026-12-08T12:08:08.400Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "919363287554",
+    "recipient_name": "Priyanka R.S",
+    "params_json": "[\"Priyanka R.S\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23362,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796731805968-rbvzz",
+    "timestamp": "2026-12-08T12:10:05.968Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "917639024478",
+    "recipient_name": "PREETHA",
+    "params_json": "[\"PREETHA\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23377,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796731808074-f8rka",
+    "timestamp": "2026-12-08T12:10:08.074Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "917305865389",
+    "recipient_name": "J.NARAYANI",
+    "params_json": "[\"J.NARAYANI\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23384,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796731808263-or7c4",
+    "timestamp": "2026-12-08T12:10:08.263Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "919047794289",
+    "recipient_name": "M RANI",
+    "params_json": "[\"M RANI\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23385,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796731808284-irgh7",
+    "timestamp": "2026-12-08T12:10:08.284Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "919363287554",
+    "recipient_name": "Priyanka R.S",
+    "params_json": "[\"Priyanka R.S\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23386,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796731925887-teq5y",
+    "timestamp": "2026-12-08T12:12:05.887Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "917639024478",
+    "recipient_name": "PREETHA",
+    "params_json": "[\"PREETHA\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23401,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796731927843-i51zj",
+    "timestamp": "2026-12-08T12:12:07.843Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "917305865389",
+    "recipient_name": "J.NARAYANI",
+    "params_json": "[\"J.NARAYANI\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23408,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796731928413-axces",
+    "timestamp": "2026-12-08T12:12:08.413Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "919047794289",
+    "recipient_name": "M RANI",
+    "params_json": "[\"M RANI\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23409,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796731928487-3i02c",
+    "timestamp": "2026-12-08T12:12:08.487Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "919363287554",
+    "recipient_name": "Priyanka R.S",
+    "params_json": "[\"Priyanka R.S\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23410,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732046745-8d6ox",
+    "timestamp": "2026-12-08T12:14:06.745Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "917639024478",
+    "recipient_name": "PREETHA",
+    "params_json": "[\"PREETHA\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23425,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732048317-a19yd",
+    "timestamp": "2026-12-08T12:14:08.317Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "917305865389",
+    "recipient_name": "J.NARAYANI",
+    "params_json": "[\"J.NARAYANI\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23432,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732048802-zpenm",
+    "timestamp": "2026-12-08T12:14:08.802Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "919363287554",
+    "recipient_name": "Priyanka R.S",
+    "params_json": "[\"Priyanka R.S\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23433,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732048866-snkb5",
+    "timestamp": "2026-12-08T12:14:08.866Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "919047794289",
+    "recipient_name": "M RANI",
+    "params_json": "[\"M RANI\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23434,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732166043-rieti",
+    "timestamp": "2026-12-08T12:16:06.043Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "917639024478",
+    "recipient_name": "PREETHA",
+    "params_json": "[\"PREETHA\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23449,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732167738-xu59e",
+    "timestamp": "2026-12-08T12:16:07.738Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "917305865389",
+    "recipient_name": "J.NARAYANI",
+    "params_json": "[\"J.NARAYANI\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23456,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732168313-e26qr",
+    "timestamp": "2026-12-08T12:16:08.313Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "919363287554",
+    "recipient_name": "Priyanka R.S",
+    "params_json": "[\"Priyanka R.S\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23457,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732168314-hoaoh",
+    "timestamp": "2026-12-08T12:16:08.314Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "919047794289",
+    "recipient_name": "M RANI",
+    "params_json": "[\"M RANI\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23458,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732286522-h4gwz",
+    "timestamp": "2026-12-08T12:18:06.522Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "917639024478",
+    "recipient_name": "PREETHA",
+    "params_json": "[\"PREETHA\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23473,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732288240-wl9c5",
+    "timestamp": "2026-12-08T12:18:08.240Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "917305865389",
+    "recipient_name": "J.NARAYANI",
+    "params_json": "[\"J.NARAYANI\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23480,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732288867-zurz8",
+    "timestamp": "2026-12-08T12:18:08.867Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "919047794289",
+    "recipient_name": "M RANI",
+    "params_json": "[\"M RANI\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23482,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732288871-sbavp",
+    "timestamp": "2026-12-08T12:18:08.871Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "919363287554",
+    "recipient_name": "Priyanka R.S",
+    "params_json": "[\"Priyanka R.S\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23481,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732405978-z5uha",
+    "timestamp": "2026-12-08T12:20:05.978Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "917639024478",
+    "recipient_name": "PREETHA",
+    "params_json": "[\"PREETHA\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23498,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732407715-d5l2q",
+    "timestamp": "2026-12-08T12:20:07.715Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "917305865389",
+    "recipient_name": "J.NARAYANI",
+    "params_json": "[\"J.NARAYANI\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23505,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732408437-2pijo",
+    "timestamp": "2026-12-08T12:20:08.437Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "919047794289",
+    "recipient_name": "M RANI",
+    "params_json": "[\"M RANI\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23507,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732408452-q3sgp",
+    "timestamp": "2026-12-08T12:20:08.452Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "919363287554",
+    "recipient_name": "Priyanka R.S",
+    "params_json": "[\"Priyanka R.S\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23508,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732526420-uouqv",
+    "timestamp": "2026-12-08T12:22:06.420Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "917639024478",
+    "recipient_name": "PREETHA",
+    "params_json": "[\"PREETHA\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23531,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732527968-lkuty",
+    "timestamp": "2026-12-08T12:22:07.968Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "917305865389",
+    "recipient_name": "J.NARAYANI",
+    "params_json": "[\"J.NARAYANI\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23538,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732530695-g7msj",
+    "timestamp": "2026-12-08T12:22:10.695Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "919047794289",
+    "recipient_name": "M RANI",
+    "params_json": "[\"M RANI\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23539,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732530717-gfrrj",
+    "timestamp": "2026-12-08T12:22:10.717Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "919363287554",
+    "recipient_name": "Priyanka R.S",
+    "params_json": "[\"Priyanka R.S\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23540,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732647729-8f137",
+    "timestamp": "2026-12-08T12:24:07.729Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "917639024478",
+    "recipient_name": "PREETHA",
+    "params_json": "[\"PREETHA\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23555,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732649315-n2pr9",
+    "timestamp": "2026-12-08T12:24:09.315Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "917305865389",
+    "recipient_name": "J.NARAYANI",
+    "params_json": "[\"J.NARAYANI\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23562,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732649842-ypmkh",
+    "timestamp": "2026-12-08T12:24:09.842Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "919363287554",
+    "recipient_name": "Priyanka R.S",
+    "params_json": "[\"Priyanka R.S\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23563,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732649846-qdvzn",
+    "timestamp": "2026-12-08T12:24:09.846Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "919047794289",
+    "recipient_name": "M RANI",
+    "params_json": "[\"M RANI\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23564,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732766296-ahwc6",
+    "timestamp": "2026-12-08T12:26:06.296Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "917639024478",
+    "recipient_name": "PREETHA",
+    "params_json": "[\"PREETHA\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23579,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732767997-imd6l",
+    "timestamp": "2026-12-08T12:26:07.997Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "917305865389",
+    "recipient_name": "J.NARAYANI",
+    "params_json": "[\"J.NARAYANI\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23586,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732768455-awadx",
+    "timestamp": "2026-12-08T12:26:08.455Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "919047794289",
+    "recipient_name": "M RANI",
+    "params_json": "[\"M RANI\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23587,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732768645-3x44f",
+    "timestamp": "2026-12-08T12:26:08.645Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "919363287554",
+    "recipient_name": "Priyanka R.S",
+    "params_json": "[\"Priyanka R.S\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23588,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732886509-vi6hl",
+    "timestamp": "2026-12-08T12:28:06.509Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "917639024478",
+    "recipient_name": "PREETHA",
+    "params_json": "[\"PREETHA\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23603,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:17 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732888161-yvawi",
+    "timestamp": "2026-12-08T12:28:08.161Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "917305865389",
+    "recipient_name": "J.NARAYANI",
+    "params_json": "[\"J.NARAYANI\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23610,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732888705-xaivb",
+    "timestamp": "2026-12-08T12:28:08.705Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "919363287554",
+    "recipient_name": "Priyanka R.S",
+    "params_json": "[\"Priyanka R.S\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23611,
+      "status": "failed",
+      "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
+      "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list.",
+      "error_code": "BLOCKED_NO_WA"
+    },
+    "error": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA): Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 03 Dec 2026 06:11 PM), so it is on the Blocked Numbers list. (Code: BLOCKED_NO_WA)"
+  },
+  {
+    "id": "wa-1796732888706-oeq70",
+    "timestamp": "2026-12-08T12:28:08.706Z",
+    "endpoint": "https://wamosy.com/a5/sent-message?api_key=188c5128fbf4fd93025bc28ceda4adef4cc6c2f57d6bb9d1",
+    "template_id": 64,
+    "recipient_phone": "919047794289",
+    "recipient_name": "M RANI",
+    "params_json": "[\"M RANI\",\"Check-In\",\"08 Dec 2026\"]",
+    "status": "failed",
+    "httpStatus": 200,
+    "response": {
+      "response": "error",
+      "message_id": 23612,
       "status": "failed",
       "message": "Send failed: Not sent: this number can&#039;t receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list. (code: BLOCKED_NO_WA)",
       "error": "Not sent: this number can't receive WhatsApp messages (Meta error 131026 on 04 Dec 2026 09:18 AM), so it is on the Blocked Numbers list.",
