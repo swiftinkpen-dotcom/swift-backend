@@ -1284,6 +1284,15 @@ app.post("/api/requests/submit", async (req, res) => {
     const companyConfig = configItems.find((c) => c.id === "config") || {};
     const employee = empItems.find((e) => e.id === employeeId || e.empCode === employeeId || e.name === employeeId);
 
+    if (
+      (category === "leave_encashment" || type === "leave_encashment") &&
+      (isLeaveTypeDisabled(companyConfig, { type: "Earned Leave" }) || companyConfig.elEncashmentEnabled === false)
+    ) {
+      return res.status(403).json({
+        error: "Earned Leave Encashment is currently disabled by company administrators.",
+      });
+    }
+
     // 2. Resolve matching workflow config from Admin Approval Settings
     const workflow = resolveApprovalWorkflow(companyConfig, category, workflowId);
 
@@ -2952,6 +2961,58 @@ function isLeaveRecord(item) {
   return !isPermissionRecord(item);
 }
 
+function resolveLeaveCodeFromRequest(reqObj) {
+  if (!reqObj) return '';
+  const combined = `${reqObj.leaveCategory || ''} ${reqObj.type || ''} ${reqObj.category || ''} ${reqObj.title || ''}`.toLowerCase();
+  if (!combined.trim()) return '';
+  if (combined.includes('lop') || combined.includes('loss of pay')) return 'LOP';
+  if (combined.includes('casual') || /\bcl\b/.test(combined)) return 'CL';
+  if (combined.includes('sick') || /\bsl\b/.test(combined)) return 'SL';
+  if (combined.includes('earned') || combined.includes('privilege') || /\bel\b/.test(combined)) return 'EL';
+  return '';
+}
+
+function isLeaveTypeDisabled(companyConfig, reqObj) {
+  if (!companyConfig || !reqObj) return false;
+  if (isPermissionRecord(reqObj)) return false;
+
+  const code = resolveLeaveCodeFromRequest(reqObj);
+  if (code === 'LOP') return false;
+
+  const leaveTypes = Array.isArray(companyConfig.leaveTypes) ? companyConfig.leaveTypes : [];
+  if (code) {
+    const matched = leaveTypes.find(
+      (lt) =>
+        String(lt.code || '').trim().toUpperCase() === code ||
+        String(lt.id || '').trim().toLowerCase() === code.toLowerCase() ||
+        (code === 'CL' && String(lt.name || '').toLowerCase().includes('casual')) ||
+        (code === 'SL' && String(lt.name || '').toLowerCase().includes('sick')) ||
+        (code === 'EL' && String(lt.name || '').toLowerCase().includes('earned'))
+    );
+    if (matched && matched.enabled === false) return true;
+
+    if (code === 'EL') {
+      return companyConfig.elEnabled === false || companyConfig.elAccrualEnabled === false;
+    }
+
+    const policy = companyConfig.leavePolicies?.[code];
+    if (policy && policy.enabled === false) return true;
+  } else {
+    const rawType = String(reqObj.leaveCategory || reqObj.type || '').toLowerCase();
+    const matchedCustom = leaveTypes.find((lt) => {
+      const ltName = String(lt.name || '').toLowerCase();
+      const ltCode = String(lt.code || lt.id || '').toLowerCase();
+      return (ltName && rawType.includes(ltName)) || (ltCode && rawType.includes(ltCode));
+    });
+    if (matchedCustom) {
+      if (matchedCustom.enabled === false) return true;
+      const customCode = String(matchedCustom.code || matchedCustom.id || '').toUpperCase();
+      if (customCode && companyConfig.leavePolicies?.[customCode]?.enabled === false) return true;
+    }
+  }
+  return false;
+}
+
 function isHalfDayRecord(item) {
   if (!item) return false;
   const typeStr = String(item.type || '').toLowerCase();
@@ -3177,10 +3238,21 @@ app.post("/api/leaves/validate", async (req, res) => {
   }
 
   try {
-    const [allLeaves, allAttendance] = await Promise.all([
+    const [allLeaves, allAttendance, configItems] = await Promise.all([
       getTenantItems(COMPANY_TABLES.leaves, tenantId),
       getTenantItems(COMPANY_TABLES.attendance, tenantId),
+      getTenantItems(COMPANY_TABLES.config, tenantId),
     ]);
+
+    const companyConfig = configItems.find((c) => c.id === "config") || {};
+    if (requestType !== 'permission' && isLeaveTypeDisabled(companyConfig, { requestType, leaveCategory, type: leaveCategory })) {
+      return res.json({
+        success: true,
+        allowed: false,
+        code: 'LEAVE_TYPE_DISABLED',
+        message: `${leaveCategory || 'This leave type'} has been disabled by your company administrator.`,
+      });
+    }
 
     const targetEmpId = String(employeeId || '').trim();
     const matchEmp = (rec) => {
@@ -3375,10 +3447,20 @@ app.post("/api/companies/mutate", async (req, res) => {
   // Pre-mutation validation for leaves & permissions table
   if (table === 'leaves' && item.employeeId && (String(item.status || '').trim().toLowerCase() === 'pending' || String(item.status || '').trim().toLowerCase() === 'approved')) {
     try {
-      const [allLeaves, allAttendance] = await Promise.all([
+      const [allLeaves, allAttendance, configItems] = await Promise.all([
         getTenantItems(COMPANY_TABLES.leaves, item.tenantId),
         getTenantItems(COMPANY_TABLES.attendance, item.tenantId),
+        getTenantItems(COMPANY_TABLES.config, item.tenantId),
       ]);
+
+      const companyConfig = configItems.find((c) => c.id === 'config') || {};
+      if (String(item.status || '').trim().toLowerCase() === 'pending' && !isPermissionRecord(item) && isLeaveTypeDisabled(companyConfig, item)) {
+        console.warn(`[Mutate] Leave mutation REJECTED for ${item.employeeId}: leave type disabled (${item.type || item.leaveCategory})`);
+        return res.status(400).json({
+          error: `${item.type || item.leaveCategory || 'This leave type'} has been disabled by your company administrator.`,
+          code: 'LEAVE_TYPE_DISABLED',
+        });
+      }
 
       const matchEmp = (rec) => {
         if (!rec) return false;
@@ -3566,6 +3648,175 @@ app.post("/api/roster/bulk-assign", async (req, res) => {
       saved.push(record);
     }
     res.json({ success: true, count: saved.length, assignments: saved });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Fetch resolved shift for a specific employee & date directly from Shift Roster + config
+app.get("/api/roster/today-shift", async (req, res) => {
+  const { tenantId, employeeId, empCode, employeeName, date } = req.query;
+  if (!tenantId || (!employeeId && !empCode && !employeeName)) {
+    return res.status(400).json({ error: "Missing required params: tenantId and employeeId/empCode" });
+  }
+
+  try {
+    // Default target date in IST (UTC+5:30)
+    const istNow = new Date(Date.now() + 330 * 60 * 1000);
+    const targetDate = String(date || "").trim() || istNow.toISOString().slice(0, 10);
+
+    const [rosterItems, configItems, empItems] = await Promise.all([
+      getTenantItems(COMPANY_TABLES.roster, tenantId),
+      getTenantItems(COMPANY_TABLES.config, tenantId),
+      getTenantItems(COMPANY_TABLES.employees, tenantId),
+    ]);
+
+    const compCfg = configItems.find((c) => c.id === "config") || {};
+    const shifts = Array.isArray(compCfg.shifts) ? compCfg.shifts : [];
+    const branches = Array.isArray(compCfg.branches) ? compCfg.branches : [];
+
+    const emp = empItems.find(
+      (e) =>
+        (employeeId && e.id === employeeId) ||
+        (empCode && e.empCode === empCode) ||
+        (employeeName && String(e.name || "").trim().toLowerCase() === String(employeeName).trim().toLowerCase())
+    ) || null;
+
+    const matchRosterEmp = (r) => {
+      if (!r) return false;
+      if (employeeId && r.employeeId === employeeId) return true;
+      if (emp?.id && r.employeeId === emp.id) return true;
+      const code = empCode || emp?.empCode;
+      if (code && (r.empCode === code || r.employeeId === code)) return true;
+      const name = String(employeeName || emp?.name || "").trim().toLowerCase();
+      if (name && String(r.employeeName || "").trim().toLowerCase() === name) return true;
+      return false;
+    };
+
+    const empRoster = (rosterItems || []).filter(matchRosterEmp);
+    const rosterEntry = empRoster.find((r) => r.date === targetDate) || null;
+
+    const baseShift =
+      shifts.find((s) => emp?.shiftId && (s.id === emp.shiftId || s.name === emp.shiftId)) ||
+      shifts.find((s) => s.id === "gen") ||
+      shifts[0];
+
+    let isWeeklyOff = false;
+    let effectiveShiftId = emp?.shiftId || "gen";
+    let shiftName = "";
+    let shiftStart = "";
+    let shiftEnd = "";
+    let graceRaw = "";
+    let afternoonGraceRaw = "";
+    let allowHalfDayLogin = true;
+    let halfDayLoginTime = "12:00";
+
+    if (rosterEntry) {
+      effectiveShiftId = rosterEntry.shiftId || effectiveShiftId;
+      const targetDay = new Date(targetDate + "T12:00:00Z").getUTCDay();
+      const isSatWorkingException =
+        targetDay === 6 &&
+        baseShift?.isSaturdayWorking !== false &&
+        effectiveShiftId === "off" &&
+        (!rosterEntry.shiftName || rosterEntry.shiftName === "Weekly Off");
+
+      if (
+        !isSatWorkingException &&
+        (rosterEntry.shiftId === "off" ||
+          String(rosterEntry.shiftName || "").toLowerCase().includes("off") ||
+          rosterEntry.isWeeklyOff === true)
+      ) {
+        isWeeklyOff = true;
+        shiftName = "Weekly Off";
+      } else {
+        if (isSatWorkingException) effectiveShiftId = baseShift?.id || "gen";
+        if (rosterEntry.shiftName && !String(rosterEntry.shiftName).toLowerCase().includes("off")) {
+          shiftName = rosterEntry.shiftName;
+        }
+        if (rosterEntry.shiftStart) shiftStart = rosterEntry.shiftStart;
+        if (rosterEntry.shiftEnd) shiftEnd = rosterEntry.shiftEnd;
+        if (rosterEntry.graceTime) graceRaw = String(rosterEntry.graceTime);
+        if (rosterEntry.afternoonGraceTime) afternoonGraceRaw = String(rosterEntry.afternoonGraceTime);
+        if (rosterEntry.allowHalfDayLogin !== undefined) allowHalfDayLogin = Boolean(rosterEntry.allowHalfDayLogin);
+        if (rosterEntry.halfDayLoginTime) halfDayLoginTime = rosterEntry.halfDayLoginTime;
+      }
+    }
+
+    if (!isWeeklyOff) {
+      const matchedShift =
+        shifts.find(
+          (s) =>
+            s.id === effectiveShiftId ||
+            (effectiveShiftId && s.name && s.name.toLowerCase() === String(effectiveShiftId).toLowerCase())
+        ) || null;
+
+      if (!shiftName) shiftName = matchedShift?.name || "";
+      if (!shiftStart) shiftStart = matchedShift?.start || emp?.shiftStart || "";
+      if (!shiftEnd) shiftEnd = matchedShift?.end || emp?.shiftEnd || "";
+      if (!graceRaw) graceRaw = String(matchedShift?.graceTime || emp?.graceTime || "15");
+      if (!afternoonGraceRaw) afternoonGraceRaw = String(matchedShift?.afternoonGraceTime || emp?.afternoonGraceTime || "15");
+      if (rosterEntry?.allowHalfDayLogin === undefined) {
+        allowHalfDayLogin = (matchedShift?.allowHalfDayLogin ?? emp?.allowHalfDayLogin) !== false;
+      }
+      if (!rosterEntry?.halfDayLoginTime) {
+        halfDayLoginTime = matchedShift?.halfDayLoginTime || emp?.halfDayLoginTime || "12:00";
+      }
+
+      if ((!shiftStart || !shiftEnd) && emp?.branchId) {
+        const branch = branches.find((b) => b.id === emp.branchId);
+        if (!shiftStart && branch?.shiftStart) shiftStart = branch.shiftStart;
+        if (!shiftEnd && branch?.shiftEnd) shiftEnd = branch.shiftEnd;
+      }
+
+      if (!shiftName) {
+        shiftName =
+          emp?.shift && !String(emp.shift).includes("Regular Shift")
+            ? String(emp.shift).split("(")[0].trim()
+            : "General";
+      }
+      if (!shiftStart) shiftStart = shifts[0]?.start || "09:00";
+      if (!shiftEnd) shiftEnd = shifts[0]?.end || "18:00";
+    }
+
+    const isFlexibleGrace = String(graceRaw).toLowerCase() === "always";
+    const formattedName = /shift/i.test(shiftName) ? shiftName : `${shiftName} Shift`;
+    const displayText = isWeeklyOff ? "Weekly Off" : `${formattedName} (${shiftStart} - ${shiftEnd})`;
+    const graceDisplayText = isWeeklyOff
+      ? "No punch required (Weekly Off)"
+      : isFlexibleGrace
+      ? "Flexible (Always)"
+      : `${graceRaw || "15"} mins (Morning) • ${afternoonGraceRaw || "15"} mins (Afternoon)`;
+
+    // Upcoming 7 days from Shift Roster starting targetDate
+    const startMs = new Date(targetDate + "T12:00:00Z").getTime();
+    const upcomingDates = [];
+    for (let i = 0; i < 7; i++) {
+      upcomingDates.push(new Date(startMs + i * 86400000).toISOString().slice(0, 10));
+    }
+    const upcomingRoster = upcomingDates
+      .map((d) => empRoster.find((r) => r.date === d))
+      .filter(Boolean);
+
+    res.json({
+      success: true,
+      date: targetDate,
+      isFromRoster: Boolean(rosterEntry),
+      isWeeklyOff,
+      shiftId: isWeeklyOff ? "off" : effectiveShiftId,
+      shiftName: shiftName || "General",
+      shiftStart,
+      shiftEnd,
+      graceTime: isFlexibleGrace ? "always" : graceRaw || "15",
+      afternoonGraceTime: afternoonGraceRaw || "15",
+      allowHalfDayLogin,
+      halfDayLoginTime,
+      isFlexibleGrace,
+      displayText,
+      graceDisplayText,
+      rosterEntry,
+      upcomingRoster,
+      fetchedAt: new Date().toISOString(),
+    });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
