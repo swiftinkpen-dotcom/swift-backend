@@ -276,6 +276,19 @@ function reevaluateAttendanceCheckInAgainstShift(item, schedule) {
   return next;
 }
 
+function resolveEmployeeWhatsAppPhone(targetEmp, fallbackItem = null) {
+  return String(
+    targetEmp?.whatsappNumber ||
+    targetEmp?.whatsapp ||
+    targetEmp?.phone ||
+    targetEmp?.mobile ||
+    targetEmp?.contactNumber ||
+    fallbackItem?.whatsappNumber ||
+    fallbackItem?.phone ||
+    ""
+  ).trim();
+}
+
 /**
  * Helper: Automatically sends WhatsApp attendance confirmation (Wamosy template #55)
  * AND Late Arrival Notification (Wamosy template #56) when check-in is after shift start.
@@ -352,14 +365,7 @@ async function triggerAttendanceWhatsAppForRecord({
       } catch (_) {}
     }
 
-    const empPhone =
-      targetEmp?.phone ||
-      targetEmp?.mobile ||
-      targetEmp?.whatsapp ||
-      targetEmp?.whatsappNumber ||
-      targetEmp?.contactNumber ||
-      item.phone ||
-      "";
+    const empPhone = resolveEmployeeWhatsAppPhone(targetEmp, item);
     const empName = targetEmp?.name || item.employeeName || "Employee";
 
     if (!empPhone) {
@@ -1769,41 +1775,101 @@ app.post("/api/requests/act", async (req, res) => {
       }
     }
 
-    // If final approved and category is attendance / regularization: update attendance record in DynamoDB
-    if (updatedItem.status === "Approved" && (updatedItem.category === "attendance" || updatedItem.category === "att-regularization" || updatedItem.workflowId?.includes("missing-punch") || updatedItem.workflowId?.includes("att-"))) {
+    // If final approved and category is attendance / regularization: update attendance record in DynamoDB as PRESENT
+    // (When Rejected, attendance is intentionally left untouched so the day remains Absent.)
+    const reqCatLow = String(updatedItem.category || "").toLowerCase();
+    const reqTypeLow = String(updatedItem.type || "").toLowerCase();
+    const wfLow = String(updatedItem.workflowId || "").toLowerCase();
+    const isAttendanceRegularization =
+      reqCatLow === "attendance" ||
+      reqCatLow === "att-regularization" ||
+      wfLow.includes("missing-punch") ||
+      wfLow.includes("att-") ||
+      reqTypeLow.includes("regulariz") ||
+      reqTypeLow.includes("missing punch") ||
+      reqTypeLow.includes("punch correction");
+
+    if (updatedItem.status === "Approved" && isAttendanceRegularization) {
       try {
-        const attDate = updatedItem.date || updatedItem.metadata?.date || updatedItem.metadata?.punchDate || now.slice(0, 10);
-        const attId = `att-${updatedItem.employeeId}-${attDate}`;
-        let existingRec = {};
-        try {
-          const existingAtt = await ddb.send(new GetCommand({
-            TableName: COMPANY_TABLES.attendance,
-            Key: { tenantId, id: attId },
-          }));
-          if (existingAtt?.Item) existingRec = existingAtt.Item;
-        } catch (_) {}
+        const rawDate = updatedItem.date || updatedItem.metadata?.date || updatedItem.metadata?.punchDate || now.slice(0, 10);
+        const attDate = normalizeDateString(rawDate) || (/^\d{4}-\d{2}-\d{2}/.test(String(rawDate)) ? String(rawDate).slice(0, 10) : now.slice(0, 10));
+
+        const [allAtt, configItems, empItems, rosterItems] = await Promise.all([
+          getTenantItems(COMPANY_TABLES.attendance, tenantId),
+          getTenantItems(COMPANY_TABLES.config, tenantId),
+          getTenantItems(COMPANY_TABLES.employees, tenantId),
+          getTenantItems(COMPANY_TABLES.roster, tenantId),
+        ]);
+
+        const emp = empItems.find(
+          (e) =>
+            (updatedItem.employeeId && e.id === updatedItem.employeeId) ||
+            (updatedItem.empCode && e.empCode === updatedItem.empCode)
+        ) || {};
+        const compCfg = configItems.find((c) => c.id === "config") || {};
+        const schedule = resolveShiftScheduleInMemory(emp, compCfg, rosterItems, attDate);
+
+        // Match any existing attendance record on this date (regardless of record ID format)
+        const existingRec =
+          allAtt.find(
+            (a) =>
+              a.date === attDate &&
+              ((updatedItem.employeeId && a.employeeId === updatedItem.employeeId) ||
+                (updatedItem.empCode && (a.empCode === updatedItem.empCode || a.employeeId === updatedItem.empCode)) ||
+                (updatedItem.employeeName && a.employeeName && a.employeeName.trim().toLowerCase() === String(updatedItem.employeeName).trim().toLowerCase()))
+          ) || {};
+
+        const attId = existingRec.id || `att-${updatedItem.employeeId || updatedItem.empCode}-${attDate}`;
+        const rawTarget = String(updatedItem.metadata?.targetStatus || "").trim().toLowerCase();
+        const finalStatus = rawTarget === "half-day" || rawTarget === "half_day" ? "half-day" : "present";
+
+        const resolvedCheckIn =
+          updatedItem.metadata?.checkIn ||
+          updatedItem.metadata?.inTime ||
+          existingRec.checkIn ||
+          existingRec.clockIn ||
+          schedule.shiftStart ||
+          "09:00";
+        const resolvedCheckOut =
+          updatedItem.metadata?.checkOut ||
+          updatedItem.metadata?.outTime ||
+          existingRec.checkOut ||
+          existingRec.clockOut ||
+          schedule.shiftEnd ||
+          "18:00";
 
         const updatedAttendanceRecord = {
           ...existingRec,
           id: attId,
           tenantId,
-          employeeId: updatedItem.employeeId,
-          employeeName: updatedItem.employeeName || existingRec.employeeName,
-          empCode: updatedItem.empCode || existingRec.empCode,
-          department: updatedItem.department || existingRec.department,
+          employeeId: updatedItem.employeeId || existingRec.employeeId,
+          employeeName: updatedItem.employeeName || existingRec.employeeName || emp.name,
+          empCode: updatedItem.empCode || existingRec.empCode || emp.empCode,
+          department: updatedItem.department || existingRec.department || emp.department,
           date: attDate,
-          status: updatedItem.metadata?.status || updatedItem.metadata?.targetStatus || "present",
-          checkIn: updatedItem.metadata?.checkIn || existingRec.checkIn,
-          checkOut: updatedItem.metadata?.checkOut || existingRec.checkOut,
-          clockIn: updatedItem.metadata?.checkIn || existingRec.clockIn,
-          clockOut: updatedItem.metadata?.checkOut || existingRec.clockOut,
+          status: finalStatus,
+          checkIn: resolvedCheckIn,
+          checkOut: resolvedCheckOut,
+          clockIn: resolvedCheckIn,
+          clockOut: resolvedCheckOut,
+          isMarkedAbsent: false,
+          markedAbsent: false,
+          isMissedCheckout: false,
+          isMissedCheckIn: false,
+          isAutoClosed: false,
+          isHalfDay: finalStatus === "half-day",
+          punchSource: existingRec.punchSource || "Regularization Approved",
           regularized: true,
           regularizedBy: actorName || "Admin",
           regularizedReason: `Approved Request: ${updatedItem.workflowName || updatedItem.type || "Attendance Regularization"}${comment ? ": " + comment : ""}`,
           updatedAt: now,
         };
+        delete updatedAttendanceRecord.absentReason;
+        delete updatedAttendanceRecord.autoCloseReason;
+
         await ddb.send(new PutCommand({ TableName: COMPANY_TABLES.attendance, Item: updatedAttendanceRecord }));
-        console.log(`[Attendance Approved] Updated attendance for ${updatedItem.employeeName} on ${attDate}`);
+        console.log(`[Attendance Approved] Marked ${updatedAttendanceRecord.employeeName} PRESENT (${finalStatus}) on ${attDate} (id=${attId})`);
+
         // Auto-send WhatsApp attendance confirmation to employee
         triggerAttendanceWhatsAppForRecord({
           tenantId,
@@ -3337,13 +3403,34 @@ app.post("/api/leaves/validate", async (req, res) => {
   }
 
   try {
-    const [allLeaves, allAttendance, configItems] = await Promise.all([
+    const [allLeaves, allAttendance, configItems, allEmployees] = await Promise.all([
       getTenantItems(COMPANY_TABLES.leaves, tenantId),
       getTenantItems(COMPANY_TABLES.attendance, tenantId),
       getTenantItems(COMPANY_TABLES.config, tenantId),
+      getTenantItems(COMPANY_TABLES.employees, tenantId),
     ]);
 
     const companyConfig = configItems.find((c) => c.id === "config") || {};
+    const targetEmpIdTrimmed = String(employeeId || '').trim();
+    const targetEmp = allEmployees.find(
+      (e) =>
+        e.id === targetEmpIdTrimmed ||
+        e.empCode === targetEmpIdTrimmed ||
+        (e.name && e.name.trim().toLowerCase() === targetEmpIdTrimmed.toLowerCase())
+    );
+    const isLopValidateReq =
+      requestType !== 'permission' &&
+      resolveLeaveCodeFromRequest({ requestType, leaveCategory, type: leaveCategory }) === 'LOP';
+
+    if (targetEmp && targetEmp.leaveApplyEligible === false && !isLopValidateReq) {
+      return res.json({
+        success: true,
+        allowed: false,
+        code: 'LOP_ONLY_ELIGIBLE',
+        message: 'Paid leaves and permissions are disabled for your account. Only Loss of Pay (LOP) is permitted.',
+      });
+    }
+
     if (requestType !== 'permission' && isLeaveTypeDisabled(companyConfig, { requestType, leaveCategory, type: leaveCategory })) {
       return res.json({
         success: true,
@@ -3546,14 +3633,33 @@ app.post("/api/companies/mutate", async (req, res) => {
   // Pre-mutation validation for leaves & permissions table
   if (table === 'leaves' && item.employeeId && (String(item.status || '').trim().toLowerCase() === 'pending' || String(item.status || '').trim().toLowerCase() === 'approved')) {
     try {
-      const [allLeaves, allAttendance, configItems] = await Promise.all([
+      const [allLeaves, allAttendance, configItems, allEmployees] = await Promise.all([
         getTenantItems(COMPANY_TABLES.leaves, item.tenantId),
         getTenantItems(COMPANY_TABLES.attendance, item.tenantId),
         getTenantItems(COMPANY_TABLES.config, item.tenantId),
+        getTenantItems(COMPANY_TABLES.employees, item.tenantId),
       ]);
 
       const companyConfig = configItems.find((c) => c.id === 'config') || {};
-      if (String(item.status || '').trim().toLowerCase() === 'pending' && !isPermissionRecord(item) && isLeaveTypeDisabled(companyConfig, item)) {
+      const targetEmp = allEmployees.find(
+        (e) =>
+          e.id === item.employeeId ||
+          e.empCode === item.employeeId ||
+          (item.empCode && e.empCode === item.empCode) ||
+          (item.employeeName && e.name && e.name.trim().toLowerCase() === item.employeeName.trim().toLowerCase())
+      );
+      const isPendingSubmission = String(item.status || '').trim().toLowerCase() === 'pending';
+      const isLopItem = !isPermissionRecord(item) && resolveLeaveCodeFromRequest(item) === 'LOP';
+
+      if (isPendingSubmission && targetEmp && targetEmp.leaveApplyEligible === false && !isLopItem) {
+        console.warn(`[Mutate] Leave mutation REJECTED for ${item.employeeId}: LOP-only eligible employee tried applying non-LOP (${item.type || item.leaveCategory})`);
+        return res.status(400).json({
+          error: 'Paid leaves and permissions are disabled for your account. You can apply for Loss of Pay (LOP) only.',
+          code: 'LOP_ONLY_ELIGIBLE',
+        });
+      }
+
+      if (isPendingSubmission && !isPermissionRecord(item) && isLeaveTypeDisabled(companyConfig, item)) {
         console.warn(`[Mutate] Leave mutation REJECTED for ${item.employeeId}: leave type disabled (${item.type || item.leaveCategory})`);
         return res.status(400).json({
           error: `${item.type || item.leaveCategory || 'This leave type'} has been disabled by your company administrator.`,
@@ -9905,8 +10011,7 @@ async function checkGracePeriodMissedPunches({ tenantId, date, forceResend = fal
       if (empStatus && empStatus !== "active" && empStatus !== "notice" && empStatus !== "notice_period") continue;
       if (emp.doj && targetDate < emp.doj) continue;
 
-      const empPhone =
-        emp.phone || emp.mobile || emp.whatsapp || emp.whatsappNumber || emp.contactNumber || "";
+      const empPhone = resolveEmployeeWhatsAppPhone(emp);
       if (!empPhone) continue;
 
       const tenantHolidays = holidaysByTenant.get(tid);

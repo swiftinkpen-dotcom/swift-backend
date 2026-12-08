@@ -151,6 +151,10 @@ const WHATSAPP_TEMPLATES = [
 function cleanPhone(raw) {
   if (!raw) return "";
   let digits = String(raw).replace(/\D/g, "");
+  // Strip single leading zero on 11-digit domestic mobile numbers (e.g. 09876543210)
+  if (digits.length === 11 && digits.startsWith("0")) {
+    digits = digits.slice(1);
+  }
   // If 10 digits (standard Indian mobile), prepend 91
   if (digits.length === 10) {
     digits = "91" + digits;
