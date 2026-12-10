@@ -2542,6 +2542,151 @@ function doesDocStepMatchActor(step, actorId, actorName, actorRole, actorDesigna
   return false;
 }
 
+function addDaysISOBackend(isoDate, deltaDays) {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+  dt.setUTCDate(dt.getUTCDate() + deltaDays);
+  return dt.toISOString().slice(0, 10);
+}
+
+function isShiftWorkingDayBackend(shift, dow) {
+  if (!shift) return dow !== 0;
+  if (Array.isArray(shift.workingDays)) return shift.workingDays.includes(dow);
+  if (dow === 0) return Boolean(shift.isSundayWorking);
+  if (dow === 6) return shift.isSaturdayWorking !== false;
+  return true;
+}
+
+function isHolidayOrOffBackend({ dateStr, emp, holidays = [], companyConfig = {}, roster = [] }) {
+  if (!dateStr) return false;
+  const empBranches = new Set();
+  if (emp?.branchId) empBranches.add(emp.branchId);
+  if (Array.isArray(emp?.branchIds)) emp.branchIds.forEach((b) => b && empBranches.add(b));
+
+  const hasHoliday = holidays.some((h) => {
+    if (!h?.date || h.date !== dateStr || h.status === 'inactive') return false;
+    const hBranches = Array.isArray(h.branchIds) ? h.branchIds : [];
+    return hBranches.length === 0 || hBranches.includes('all') || (empBranches.size > 0 && hBranches.some((b) => empBranches.has(b)));
+  });
+  if (hasHoliday) return true;
+
+  if (!companyConfig?.sandwichIncludeWeekOffs) return false;
+  const shift = (companyConfig?.shifts || []).find((s) => s.id === emp?.shiftId) || companyConfig?.shifts?.[0];
+  const matchedRoster = roster.find(
+    (r) => r.date === dateStr && (r.employeeId === emp?.id || (emp?.empCode && (r.empCode === emp.empCode || r.employeeId === emp.empCode)))
+  );
+  const dow = new Date(dateStr + 'T12:00:00Z').getUTCDay();
+  if (matchedRoster) {
+    return matchedRoster.shiftId === 'off' || String(matchedRoster.shiftName || '').toLowerCase().includes('off');
+  }
+  return !isShiftWorkingDayBackend(shift, dow);
+}
+
+function getEffectiveLeaveDaysBackend(leave, { companyConfig, emp, leaves = [], holidays = [], roster = [], includePending = true }) {
+  const sISO = normalizeDateString(leave.from || leave.startDate || leave.date, false);
+  const eISO = normalizeDateString(leave.to || leave.endDate || leave.from || leave.startDate || leave.date, true) || sISO;
+  const rangeDates = sISO ? getDatesInRange(sISO, eISO) : [];
+  const parsedRaw = parseFloat(String(leave.baseDays ?? leave.days ?? '1').replace(/[^\d.]/g, ''));
+  const baseDays = !isNaN(parsedRaw) && parsedRaw > 0 ? parsedRaw : Math.max(1, rangeDates.length || 1);
+
+  if (!companyConfig?.sandwichHolidayLeaveEnabled || !emp || isPermissionRecord(leave) || isHalfDayRecord(leave)) {
+    return { baseDays, bridgedHolidayDates: [], bridgedCount: 0, effectiveDays: baseDays };
+  }
+
+  const combined = leaves.some((l) => l.id === leave.id) ? [...leaves] : [...leaves, leave];
+  const validLeaves = combined.filter((l) => {
+    if (!l || isPermissionRecord(l) || isHalfDayRecord(l)) return false;
+    const matchesEmp =
+      l.employeeId === emp.id ||
+      (emp.empCode && (l.employeeId === emp.empCode || l.empCode === emp.empCode)) ||
+      (emp.name && l.employeeName && l.employeeName.trim().toLowerCase() === emp.name.trim().toLowerCase());
+    if (!matchesEmp) return false;
+    const st = String(l.status || '').trim().toLowerCase();
+    return st === 'approved' || (includePending && st === 'pending');
+  });
+
+  const leaveByDate = new Map();
+  for (const l of validLeaves) {
+    const ls = normalizeDateString(l.from || l.startDate || l.date, false);
+    const le = normalizeDateString(l.to || l.endDate || l.from || l.startDate || l.date, true) || ls;
+    if (!ls) continue;
+    for (const d of getDatesInRange(ls, le)) {
+      const prev = leaveByDate.get(d);
+      if (!prev || String(l.status || '').toLowerCase() === 'approved') leaveByDate.set(d, l);
+    }
+  }
+
+  const isHol = (d) => isHolidayOrOffBackend({ dateStr: d, emp, holidays, companyConfig, roster });
+  const byLeaveId = new Map();
+  const seenHol = new Set();
+  const markHol = (hDate, src) => {
+    if (seenHol.has(hDate)) return;
+    seenHol.add(hDate);
+    if (src?.id) {
+      const arr = byLeaveId.get(src.id) || [];
+      arr.push(hDate);
+      byLeaveId.set(src.id, arr);
+    }
+  };
+
+  const sortedDates = Array.from(leaveByDate.keys()).sort();
+  for (const d of sortedDates) {
+    if (isHol(d)) markHol(d, leaveByDate.get(d));
+  }
+  const runs = [];
+  for (const d of sortedDates) {
+    if (runs.length === 0) runs.push([d]);
+    else {
+      const last = runs[runs.length - 1];
+      if (addDaysISOBackend(last[last.length - 1], 1) === d) last.push(d);
+      else runs.push([d]);
+    }
+  }
+  for (const run of runs) {
+    const leftHolidays = [];
+    let cur = addDaysISOBackend(run[0], -1);
+    let guard = 0;
+    while (guard < 15 && isHol(cur) && !leaveByDate.has(cur)) {
+      leftHolidays.push(cur);
+      cur = addDaysISOBackend(cur, -1);
+      guard++;
+    }
+    const rightHolidays = [];
+    cur = addDaysISOBackend(run[run.length - 1], 1);
+    guard = 0;
+    while (guard < 15 && isHol(cur) && !leaveByDate.has(cur)) {
+      rightHolidays.push(cur);
+      cur = addDaysISOBackend(cur, 1);
+      guard++;
+    }
+    if (leftHolidays.length > 0 && rightHolidays.length > 0) {
+      leftHolidays.forEach((h) => markHol(h, leaveByDate.get(run[0])));
+      rightHolidays.forEach((h) => markHol(h, leaveByDate.get(run[run.length - 1])));
+    }
+  }
+  for (const run of runs) {
+    const mid = [];
+    let cur = addDaysISOBackend(run[run.length - 1], 1);
+    let guard = 0;
+    while (guard < 15 && isHol(cur) && !leaveByDate.has(cur)) {
+      mid.push(cur);
+      cur = addDaysISOBackend(cur, 1);
+      guard++;
+    }
+    if (mid.length > 0 && leaveByDate.has(cur)) {
+      mid.forEach((h) => markHol(h, leaveByDate.get(run[run.length - 1])));
+    }
+  }
+
+  const bridgedHolidayDates = (byLeaveId.get(leave.id) || []).filter((d) => !rangeDates.includes(d));
+  return {
+    baseDays,
+    bridgedHolidayDates,
+    bridgedCount: bridgedHolidayDates.length,
+    effectiveDays: baseDays + bridgedHolidayDates.length,
+  };
+}
+
 // 1c. Approve / Reject Document Step (Supports Sequential, All Must Approve, and Any One Approval Strategies)
 app.post("/api/documents/act", async (req, res) => {
   const { tenantId, requestId, action, comment, actorId, actorName, actorRole } = req.body;
@@ -2960,6 +3105,45 @@ app.post("/api/leaves/act", async (req, res) => {
       };
     }
 
+    let bridgedEffectiveDays = null;
+    if (updatedLeaveReq.status === "Approved" && leaveReq.status !== "Approved") {
+      try {
+        const [configItems, allLeaves, holidaysList, rosterList, allEmps] = await Promise.all([
+          getTenantItems(COMPANY_TABLES.config, tenantId),
+          getTenantItems(COMPANY_TABLES.leaves, tenantId),
+          getTenantItems(COMPANY_TABLES.holidays, tenantId),
+          getTenantItems(COMPANY_TABLES.roster, tenantId),
+          getTenantItems(COMPANY_TABLES.employees, tenantId),
+        ]);
+        const companyConfig = configItems.find((c) => c.id === "config") || {};
+        if (companyConfig.sandwichHolidayLeaveEnabled) {
+          const matchedEmp = allEmps.find(
+            (e) =>
+              e.id === leaveReq.employeeId ||
+              e.empCode === leaveReq.employeeId ||
+              (leaveReq.employeeName && e.name && e.name.trim().toLowerCase() === leaveReq.employeeName.trim().toLowerCase())
+          ) || { id: leaveReq.employeeId };
+          const bInfo = getEffectiveLeaveDaysBackend(updatedLeaveReq, {
+            companyConfig,
+            emp: matchedEmp,
+            leaves: allLeaves,
+            holidays: holidaysList,
+            roster: rosterList,
+            includePending: false,
+          });
+          bridgedEffectiveDays = bInfo.effectiveDays;
+          updatedLeaveReq.baseDays = bInfo.baseDays;
+          if (bInfo.bridgedCount > 0) {
+            updatedLeaveReq.bridgedHolidayDates = bInfo.bridgedHolidayDates;
+            updatedLeaveReq.bridgedHolidayCount = bInfo.bridgedCount;
+            updatedLeaveReq.days = `${bInfo.effectiveDays} Days`;
+          }
+        }
+      } catch (bErr) {
+        console.warn("[Leave Approval] Bridged holiday calculation warning:", bErr.message);
+      }
+    }
+
     await ddb.send(new PutCommand({ TableName: COMPANY_TABLES.leaves, Item: updatedLeaveReq }));
 
     // Deduct leave balance from employee record upon approval
@@ -2978,7 +3162,10 @@ app.post("/api/leaves/act", async (req, res) => {
           if (match) leaveKey = match[1].trim().toUpperCase();
         }
 
-        const numDays = parseFloat(String(leaveReq.days || "1").replace(/[^\d.]/g, "")) || 1;
+        const numDays =
+          bridgedEffectiveDays !== null
+            ? bridgedEffectiveDays
+            : parseFloat(String(updatedLeaveReq.days || "1").replace(/[^\d.]/g, "")) || 1;
         const targetEmpId = leaveReq.employeeId;
 
         if (targetEmpId && numDays > 0) {
@@ -3176,6 +3363,151 @@ function isLeaveTypeDisabled(companyConfig, reqObj) {
     }
   }
   return false;
+}
+
+function addDaysISOBackend(isoDate, deltaDays) {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+  dt.setUTCDate(dt.getUTCDate() + deltaDays);
+  return dt.toISOString().slice(0, 10);
+}
+
+function isShiftWorkingDayBackend(shift, dow) {
+  if (!shift) return dow !== 0;
+  if (Array.isArray(shift.workingDays)) return shift.workingDays.includes(dow);
+  if (dow === 0) return Boolean(shift.isSundayWorking);
+  if (dow === 6) return shift.isSaturdayWorking !== false;
+  return true;
+}
+
+function isHolidayOrOffBackend({ dateStr, emp, holidays = [], companyConfig = {}, roster = [] }) {
+  if (!dateStr) return false;
+  const empBranches = new Set();
+  if (emp?.branchId) empBranches.add(emp.branchId);
+  if (Array.isArray(emp?.branchIds)) emp.branchIds.forEach((b) => b && empBranches.add(b));
+
+  const hasHoliday = holidays.some((h) => {
+    if (!h?.date || h.date !== dateStr || h.status === 'inactive') return false;
+    const hBranches = Array.isArray(h.branchIds) ? h.branchIds : [];
+    return hBranches.length === 0 || hBranches.includes('all') || (empBranches.size > 0 && hBranches.some((b) => empBranches.has(b)));
+  });
+  if (hasHoliday) return true;
+
+  if (!companyConfig?.sandwichIncludeWeekOffs) return false;
+  const shift = (companyConfig?.shifts || []).find((s) => s.id === emp?.shiftId) || companyConfig?.shifts?.[0];
+  const matchedRoster = roster.find(
+    (r) => r.date === dateStr && (r.employeeId === emp?.id || (emp?.empCode && (r.empCode === emp.empCode || r.employeeId === emp.empCode)))
+  );
+  const dow = new Date(dateStr + 'T12:00:00Z').getUTCDay();
+  if (matchedRoster) {
+    return matchedRoster.shiftId === 'off' || String(matchedRoster.shiftName || '').toLowerCase().includes('off');
+  }
+  return !isShiftWorkingDayBackend(shift, dow);
+}
+
+function getEffectiveLeaveDaysBackend(leave, { companyConfig, emp, leaves = [], holidays = [], roster = [], includePending = true }) {
+  const sISO = normalizeDateString(leave.from || leave.startDate || leave.date, false);
+  const eISO = normalizeDateString(leave.to || leave.endDate || leave.from || leave.startDate || leave.date, true) || sISO;
+  const rangeDates = sISO ? getDatesInRange(sISO, eISO) : [];
+  const parsedRaw = parseFloat(String(leave.baseDays ?? leave.days ?? '1').replace(/[^\d.]/g, ''));
+  const baseDays = !isNaN(parsedRaw) && parsedRaw > 0 ? parsedRaw : Math.max(1, rangeDates.length || 1);
+
+  if (!companyConfig?.sandwichHolidayLeaveEnabled || !emp || isPermissionRecord(leave) || isHalfDayRecord(leave)) {
+    return { baseDays, bridgedHolidayDates: [], bridgedCount: 0, effectiveDays: baseDays };
+  }
+
+  const combined = leaves.some((l) => l.id === leave.id) ? [...leaves] : [...leaves, leave];
+  const validLeaves = combined.filter((l) => {
+    if (!l || isPermissionRecord(l) || isHalfDayRecord(l)) return false;
+    const matchesEmp =
+      l.employeeId === emp.id ||
+      (emp.empCode && (l.employeeId === emp.empCode || l.empCode === emp.empCode)) ||
+      (emp.name && l.employeeName && l.employeeName.trim().toLowerCase() === emp.name.trim().toLowerCase());
+    if (!matchesEmp) return false;
+    const st = String(l.status || '').trim().toLowerCase();
+    return st === 'approved' || (includePending && st === 'pending');
+  });
+
+  const leaveByDate = new Map();
+  for (const l of validLeaves) {
+    const ls = normalizeDateString(l.from || l.startDate || l.date, false);
+    const le = normalizeDateString(l.to || l.endDate || l.from || l.startDate || l.date, true) || ls;
+    if (!ls) continue;
+    for (const d of getDatesInRange(ls, le)) {
+      const prev = leaveByDate.get(d);
+      if (!prev || String(l.status || '').toLowerCase() === 'approved') leaveByDate.set(d, l);
+    }
+  }
+
+  const isHol = (d) => isHolidayOrOffBackend({ dateStr: d, emp, holidays, companyConfig, roster });
+  const byLeaveId = new Map();
+  const seenHol = new Set();
+  const markHol = (hDate, src) => {
+    if (seenHol.has(hDate)) return;
+    seenHol.add(hDate);
+    if (src?.id) {
+      const arr = byLeaveId.get(src.id) || [];
+      arr.push(hDate);
+      byLeaveId.set(src.id, arr);
+    }
+  };
+
+  const sortedDates = Array.from(leaveByDate.keys()).sort();
+  for (const d of sortedDates) {
+    if (isHol(d)) markHol(d, leaveByDate.get(d));
+  }
+  const runs = [];
+  for (const d of sortedDates) {
+    if (runs.length === 0) runs.push([d]);
+    else {
+      const last = runs[runs.length - 1];
+      if (addDaysISOBackend(last[last.length - 1], 1) === d) last.push(d);
+      else runs.push([d]);
+    }
+  }
+  for (const run of runs) {
+    const leftHolidays = [];
+    let cur = addDaysISOBackend(run[0], -1);
+    let guard = 0;
+    while (guard < 15 && isHol(cur) && !leaveByDate.has(cur)) {
+      leftHolidays.push(cur);
+      cur = addDaysISOBackend(cur, -1);
+      guard++;
+    }
+    const rightHolidays = [];
+    cur = addDaysISOBackend(run[run.length - 1], 1);
+    guard = 0;
+    while (guard < 15 && isHol(cur) && !leaveByDate.has(cur)) {
+      rightHolidays.push(cur);
+      cur = addDaysISOBackend(cur, 1);
+      guard++;
+    }
+    if (leftHolidays.length > 0 && rightHolidays.length > 0) {
+      leftHolidays.forEach((h) => markHol(h, leaveByDate.get(run[0])));
+      rightHolidays.forEach((h) => markHol(h, leaveByDate.get(run[run.length - 1])));
+    }
+  }
+  for (const run of runs) {
+    const mid = [];
+    let cur = addDaysISOBackend(run[run.length - 1], 1);
+    let guard = 0;
+    while (guard < 15 && isHol(cur) && !leaveByDate.has(cur)) {
+      mid.push(cur);
+      cur = addDaysISOBackend(cur, 1);
+      guard++;
+    }
+    if (mid.length > 0 && leaveByDate.has(cur)) {
+      mid.forEach((h) => markHol(h, leaveByDate.get(run[run.length - 1])));
+    }
+  }
+
+  const bridgedHolidayDates = (byLeaveId.get(leave.id) || []).filter((d) => !rangeDates.includes(d));
+  return {
+    baseDays,
+    bridgedHolidayDates,
+    bridgedCount: bridgedHolidayDates.length,
+    effectiveDays: baseDays + bridgedHolidayDates.length,
+  };
 }
 
 function isHalfDayRecord(item) {
@@ -3403,11 +3735,13 @@ app.post("/api/leaves/validate", async (req, res) => {
   }
 
   try {
-    const [allLeaves, allAttendance, configItems, allEmployees] = await Promise.all([
+    const [allLeaves, allAttendance, configItems, allEmployees, allHolidays, allRoster] = await Promise.all([
       getTenantItems(COMPANY_TABLES.leaves, tenantId),
       getTenantItems(COMPANY_TABLES.attendance, tenantId),
       getTenantItems(COMPANY_TABLES.config, tenantId),
       getTenantItems(COMPANY_TABLES.employees, tenantId),
+      getTenantItems(COMPANY_TABLES.holidays, tenantId),
+      getTenantItems(COMPANY_TABLES.roster, tenantId),
     ]);
 
     const companyConfig = configItems.find((c) => c.id === "config") || {};
@@ -3468,7 +3802,36 @@ app.post("/api/leaves/validate", async (req, res) => {
       existingAttendance: userAttendance,
     });
 
-    res.json({ success: true, ...validation });
+    const candidateBridged = companyConfig.sandwichHolidayLeaveEnabled && requestType !== 'permission' && leaveDurationType !== 'half'
+      ? getEffectiveLeaveDaysBackend(
+          {
+            id: '__validate_preview__',
+            employeeId: targetEmpId,
+            type: leaveCategory || 'Casual Leave',
+            leaveCategory,
+            leaveDurationType,
+            startDate: startDate || new Date().toISOString(),
+            endDate: endDate || startDate || new Date().toISOString(),
+          },
+          {
+            companyConfig,
+            emp: targetEmp || { id: targetEmpId },
+            leaves: userLeaves,
+            holidays: allHolidays,
+            roster: allRoster,
+            includePending: true,
+          }
+        )
+      : { baseDays: 1, bridgedHolidayDates: [], bridgedCount: 0, effectiveDays: 1 };
+
+    res.json({
+      success: true,
+      ...validation,
+      sandwichHolidayLeaveEnabled: Boolean(companyConfig.sandwichHolidayLeaveEnabled),
+      bridgedHolidayDates: candidateBridged.bridgedHolidayDates,
+      bridgedHolidayCount: candidateBridged.bridgedCount,
+      effectiveLeaveDays: candidateBridged.effectiveDays,
+    });
   } catch (error) {
     console.error(`[LeavesValidate] Error:`, error.message);
     res.status(500).json({ error: error.message });
@@ -3611,9 +3974,38 @@ app.post("/api/companies/mutate", async (req, res) => {
   const tableName = COMPANY_TABLES[table];
   if (!tableName) return res.status(404).json({ error: "Table not found" });
 
-  // Debug log for attendance mutations
+  // Debug log for attendance mutations & First-IN/Last-OUT normalization
   if (table === 'attendance') {
     console.log(`[Mutate] attendance => id=${item.id}, empId=${item.employeeId}, date=${item.date}, clockIn=${item.clockIn || item.checkIn}, clockOut=${item.clockOut || item.checkOut}, isRestDayWork=${item.isRestDayWork}`);
+    try {
+      const [cfgItems, existingRes] = await Promise.all([
+        getTenantItems(COMPANY_TABLES.config, item.tenantId),
+        ddb.send(new GetCommand({ TableName: COMPANY_TABLES.attendance, Key: { tenantId: item.tenantId, id: item.id } })).catch(() => ({ Item: null })),
+      ]);
+      const compCfg = cfgItems.find((c) => c.id === 'config') || {};
+      const existingRec = existingRes?.Item || null;
+      const mergedPunches = mergePunchTimesBackend(existingRec, item);
+      if (mergedPunches.length > 0) {
+        item.punches = mergedPunches;
+      }
+      if (compCfg.firstInLastOutEnabled && mergedPunches.length >= 2) {
+        item.checkIn = mergedPunches[0];
+        item.clockIn = mergedPunches[0];
+        item.checkOut = mergedPunches[mergedPunches.length - 1];
+        item.clockOut = mergedPunches[mergedPunches.length - 1];
+        const inM = parseTimeStrToMinutes(item.checkIn);
+        const outM = parseTimeStrToMinutes(item.checkOut);
+        if (inM != null && outM != null) {
+          let diff = outM - inM;
+          if (diff <= 0) diff += 1440;
+          const stdH = Number(compCfg.workingHoursPerDay || 9) || 9;
+          item.hoursWorked = Math.round((diff / 60) * 10) / 10;
+          item.otHours = item.hoursWorked > stdH ? Math.round((item.hoursWorked - stdH) * 10) / 10 : 0;
+        }
+      }
+    } catch (filoErr) {
+      console.warn('[Mutate attendance] First-IN/Last-OUT normalization warning:', filoErr.message);
+    }
   }
 
   // Pre-mutation validation for Rest Day Work Attendance authorization
@@ -3633,11 +4025,13 @@ app.post("/api/companies/mutate", async (req, res) => {
   // Pre-mutation validation for leaves & permissions table
   if (table === 'leaves' && item.employeeId && (String(item.status || '').trim().toLowerCase() === 'pending' || String(item.status || '').trim().toLowerCase() === 'approved')) {
     try {
-      const [allLeaves, allAttendance, configItems, allEmployees] = await Promise.all([
+      const [allLeaves, allAttendance, configItems, allEmployees, allHolidays, allRoster] = await Promise.all([
         getTenantItems(COMPANY_TABLES.leaves, item.tenantId),
         getTenantItems(COMPANY_TABLES.attendance, item.tenantId),
         getTenantItems(COMPANY_TABLES.config, item.tenantId),
         getTenantItems(COMPANY_TABLES.employees, item.tenantId),
+        getTenantItems(COMPANY_TABLES.holidays, item.tenantId),
+        getTenantItems(COMPANY_TABLES.roster, item.tenantId),
       ]);
 
       const companyConfig = configItems.find((c) => c.id === 'config') || {};
@@ -3706,6 +4100,23 @@ app.post("/api/companies/mutate", async (req, res) => {
           code: val.code,
           validation: val,
         });
+      }
+
+      if (isPendingSubmission && companyConfig.sandwichHolidayLeaveEnabled && !isPermissionRecord(item) && !isHalfDayRecord(item)) {
+        const bInfo = getEffectiveLeaveDaysBackend(item, {
+          companyConfig,
+          emp: targetEmp || { id: item.employeeId },
+          leaves: userLeaves,
+          holidays: allHolidays,
+          roster: allRoster,
+          includePending: true,
+        });
+        item.baseDays = bInfo.baseDays;
+        if (bInfo.bridgedCount > 0) {
+          item.bridgedHolidayDates = bInfo.bridgedHolidayDates;
+          item.bridgedHolidayCount = bInfo.bridgedCount;
+          item.days = `${bInfo.effectiveDays} Days`;
+        }
       }
 
       // Handle Special Exception permission superseding on submission/approval
@@ -4801,43 +5212,85 @@ async function processAndSavePunch({ tenantId, employeeId, timestamp, state, pun
     console.warn(`[ADMS Ingestion] Get attendance error for ${attId}:`, err.message);
   }
 
+function mergePunchTimesBackend(...records) {
+  const byMinute = new Map();
+  const push = (t, rec) => {
+    if (!t) return;
+    const trimmed = String(t).trim();
+    if (!trimmed || (trimmed === "22:00" && (rec?.isAutoClosed || rec?.isMissedCheckout))) return;
+    const m = parseTimeStrToMinutes(trimmed);
+    if (m === null || m < 0) return;
+    if (!byMinute.has(m)) byMinute.set(m, trimmed);
+  };
+  for (const rec of records) {
+    if (!rec) continue;
+    if (Array.isArray(rec.punches)) {
+      for (const p of rec.punches) {
+        push(typeof p === "string" ? p : p?.time, rec);
+      }
+    }
+    push(rec.checkIn || rec.clockIn || rec.inTime, rec);
+    push(rec.checkOut || rec.clockOut || rec.outTime, rec);
+  }
+  return Array.from(byMinute.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([, str]) => str);
+}
+
   // 3. Compute Check-In / Check-Out
   let checkIn = existingRec?.checkIn || existingRec?.clockIn || null;
   let checkOut = existingRec?.checkOut || existingRec?.clockOut || null;
+  const mergedPunches = mergePunchTimesBackend(existingRec, { checkIn: timeStr });
 
-  const isCheckOutState = state === "CHECK_OUT" || state === "1" || state === "OVERTIME_OUT";
-  const isCheckInState = state === "CHECK_IN" || state === "0" || state === "OVERTIME_IN";
+  let preCompCfg = {};
+  try {
+    const cfgPreRes = await ddb.send(new GetCommand({
+      TableName: COMPANY_TABLES.config,
+      Key: { tenantId, id: "config" },
+    }));
+    preCompCfg = cfgPreRes.Item || {};
+  } catch {}
 
-  if (isCheckOutState) {
-    checkOut = timeStr;
-    if (!checkIn) checkIn = timeStr; // Fallback if no prior punch
-  } else if (isCheckInState) {
-    if (!checkIn) {
-      checkIn = timeStr;
-    } else {
-      // If already clocked in, update checkOut to later time
-      checkOut = timeStr;
-    }
+  if (preCompCfg.firstInLastOutEnabled && mergedPunches.length >= 1) {
+    checkIn = mergedPunches[0];
+    checkOut = mergedPunches.length >= 2 ? mergedPunches[mergedPunches.length - 1] : null;
   } else {
-    // AUTO state
-    if (!checkIn) {
-      checkIn = timeStr;
-    } else {
+    const isCheckOutState = state === "CHECK_OUT" || state === "1" || state === "OVERTIME_OUT";
+    const isCheckInState = state === "CHECK_IN" || state === "0" || state === "OVERTIME_IN";
+
+    if (isCheckOutState) {
       checkOut = timeStr;
+      if (!checkIn) checkIn = timeStr; // Fallback if no prior punch
+    } else if (isCheckInState) {
+      if (!checkIn) {
+        checkIn = timeStr;
+      } else {
+        // If already clocked in, update checkOut to later time
+        checkOut = timeStr;
+      }
+    } else {
+      // AUTO state
+      if (!checkIn) {
+        checkIn = timeStr;
+      } else {
+        checkOut = timeStr;
+      }
     }
   }
 
   // Calculate duration and OT
   let hoursWorked = 0;
   let otHours = 0;
-  const standardHours = 9;
+  const standardHours = Number(preCompCfg.workingHoursPerDay || 9) || 9;
   if (checkIn && checkOut) {
-    const [inH, inM] = checkIn.split(":").map(Number);
-    const [outH, outM] = checkOut.split(":").map(Number);
-    let diffM = (outH * 60 + outM) - (inH * 60 + inM);
-    if (diffM < 0) diffM += 24 * 60;
-    hoursWorked = Math.round((diffM / 60) * 10) / 10;
-    otHours = hoursWorked > standardHours ? Math.round((hoursWorked - standardHours) * 10) / 10 : 0;
+    const inM = parseTimeStrToMinutes(checkIn);
+    const outM = parseTimeStrToMinutes(checkOut);
+    if (inM !== null && outM !== null) {
+      let diffM = outM - inM;
+      if (diffM < 0) diffM += 24 * 60;
+      hoursWorked = Math.round((diffM / 60) * 10) / 10;
+      otHours = hoursWorked > standardHours ? Math.round((hoursWorked - standardHours) * 10) / 10 : 0;
+    }
   }
 
   const isSunday = new Date(dateStr + "T12:00:00Z").getUTCDay() === 0;
@@ -4861,8 +5314,9 @@ async function processAndSavePunch({ tenantId, employeeId, timestamp, state, pun
     checkOut: checkOut,
     clockIn: checkIn,
     clockOut: checkOut,
+    punches: mergedPunches,
     hoursWorked: hoursWorked > 0 ? hoursWorked : (existingRec?.hoursWorked || 0),
-    otHours: otHours > 0 ? otHours : (existingRec?.otHours || 0),
+    otHours: preCompCfg.firstInLastOutEnabled ? otHours : (otHours > 0 ? otHours : (existingRec?.otHours || 0)),
     deviceSerial: deviceSerial || existingRec?.deviceSerial || "BIOMAX-ADMS",
     punchType: punchType || "FINGERPRINT",
     source: "BIOMETRIC_TERMINAL",
