@@ -879,6 +879,60 @@ async function getTenantItems(tableName, tenantId) {
   return [];
 }
 
+function parseEmpCodeSequence(empCode) {
+  const code = String(empCode || "").trim();
+  if (!code) return { num: null, code: "" };
+  const match = code.match(/(\d+)$/);
+  return { num: match ? parseInt(match[1], 10) : null, code };
+}
+
+function compareEmployeesInSequence(a, b) {
+  if (!a && !b) return 0;
+  if (!a) return -1;
+  if (!b) return 1;
+
+  const aSeq = typeof a.createdSeq === "number" && Number.isFinite(a.createdSeq) ? a.createdSeq : null;
+  const bSeq = typeof b.createdSeq === "number" && Number.isFinite(b.createdSeq) ? b.createdSeq : null;
+  const aTimeRaw = a.createdAt ? Date.parse(a.createdAt) : NaN;
+  const bTimeRaw = b.createdAt ? Date.parse(b.createdAt) : NaN;
+  const aTime = Number.isFinite(aTimeRaw) ? aTimeRaw : null;
+  const bTime = Number.isFinite(bTimeRaw) ? bTimeRaw : null;
+
+  const aHasCreation = aSeq !== null || aTime !== null;
+  const bHasCreation = bSeq !== null || bTime !== null;
+
+  if (aHasCreation !== bHasCreation) {
+    return aHasCreation ? 1 : -1;
+  }
+
+  if (aHasCreation && bHasCreation) {
+    if (aSeq !== null && bSeq !== null && aSeq !== bSeq) return aSeq - bSeq;
+    if (aTime !== null && bTime !== null && aTime !== bTime) return aTime - bTime;
+    if (aSeq !== null && bSeq === null) return -1;
+    if (aSeq === null && bSeq !== null) return 1;
+  }
+
+  const aParsed = parseEmpCodeSequence(a.empCode);
+  const bParsed = parseEmpCodeSequence(b.empCode);
+  if (aParsed.num !== null && bParsed.num !== null && aParsed.num !== bParsed.num) {
+    return aParsed.num - bParsed.num;
+  }
+  if (aParsed.num !== null && bParsed.num === null) return -1;
+  if (aParsed.num === null && bParsed.num !== null) return 1;
+
+  const codeCmp = aParsed.code.localeCompare(bParsed.code, undefined, { numeric: true, sensitivity: "base" });
+  if (codeCmp !== 0) return codeCmp;
+
+  const nameCmp = String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" });
+  if (nameCmp !== 0) return nameCmp;
+
+  return String(a.id || "").localeCompare(String(b.id || ""));
+}
+
+function sortEmployeesInSequence(list) {
+  return [...(list || [])].sort(compareEmployeesInSequence);
+}
+
 const BUCKET_NAME = process.env.AWS_S3_BUCKET || "swift-hrms-uploads";
 
 let bucketChecked = false;
@@ -1253,7 +1307,7 @@ app.get("/api/companies/initial-state", async (req, res) => {
       config: companyConfig,
       docAssets: companyDocAssets,
       digitalDocs: sortedDigitalDocs,
-      employees,
+      employees: sortEmployeesInSequence(employees),
       attendance,
       leaves,
       payrolls,
@@ -1838,6 +1892,29 @@ app.post("/api/requests/act", async (req, res) => {
           schedule.shiftEnd ||
           "18:00";
 
+        let regWorkedHours = existingRec.hoursWorked || 0;
+        let regOtHours = existingRec.otHours || 0;
+        const regInM = parseTimeStrToMinutes(resolvedCheckIn);
+        const regOutM = parseTimeStrToMinutes(resolvedCheckOut);
+        if (regInM !== null && regOutM !== null) {
+          const regShift = (companyConfig.shifts || []).find((s) => s.id === (emp.shiftId || schedule?.shiftId)) || companyConfig.shifts?.[0];
+          const sStartM = parseTimeStrToMinutes(regShift?.start || schedule?.shiftStart);
+          const sEndM = parseTimeStrToMinutes(regShift?.end || schedule?.shiftEnd);
+          const isOvernightReg = sStartM !== null && sEndM !== null && sEndM < sStartM;
+          let diffReg = regOutM - regInM;
+          if (diffReg < 0) {
+            diffReg = (isOvernightReg || diffReg < -60) ? diffReg + 1440 : 0;
+          }
+          if (diffReg > 0) {
+            const regStdH = Number(regShift?.workingHours ?? companyConfig.workingHoursPerDay ?? 8) || 8;
+            regWorkedHours = Math.round((diffReg / 60) * 10) / 10;
+            regOtHours = regWorkedHours > regStdH ? Math.round((regWorkedHours - regStdH) * 10) / 10 : 0;
+          } else {
+            regWorkedHours = 0;
+            regOtHours = 0;
+          }
+        }
+
         const updatedAttendanceRecord = {
           ...existingRec,
           id: attId,
@@ -1852,6 +1929,8 @@ app.post("/api/requests/act", async (req, res) => {
           checkOut: resolvedCheckOut,
           clockIn: resolvedCheckIn,
           clockOut: resolvedCheckOut,
+          hoursWorked: regWorkedHours,
+          otHours: regOtHours,
           isMarkedAbsent: false,
           markedAbsent: false,
           isMissedCheckout: false,
@@ -2079,10 +2158,20 @@ app.get("/api/payroll/download-payslip", async (req, res) => {
       daysWorked = presentDays + halfDays * 0.5 + leaveDays;
       const prorateFactor = wd > 0 ? daysWorked / wd : 1;
 
+      const empShiftCfg = (company.shifts || []).find((s) => s.id === employee?.shiftId) || company.shifts?.[0];
+      const stdShiftHrs = Number(empShiftCfg?.workingHours ?? company.workingHoursPerDay ?? 8) || 8;
+      const otMultiplier = Number(company.otMultiplier ?? 2) || 2;
       const fixedGross = employee?.fixedSalary ?? employee?.basic ?? employee?.salary ?? 0;
-      const hourly = wd > 0 && fixedGross > 0 ? fixedGross / (wd * 8) : 0;
-      const otHours = userLogs.reduce((s, a) => s + (Number(a.otHours) || 0), 0);
-      const otPay = Math.round(hourly * otHours * 1.5);
+      const hourly = wd > 0 && fixedGross > 0 ? fixedGross / (wd * stdShiftHrs) : 0;
+      const otHours = employee?.otEnabled === false
+        ? 0
+        : userLogs.reduce((s, a) => {
+            if (isMissedOut(a)) return s;
+            if (a.otStatus === "rejected" || a.otStatus === "pending") return s;
+            const hrs = a.otStatus === "approved" ? (a.otApprovedHours ?? a.otHours ?? 0) : (a.otHours ?? 0);
+            return s + (Number(hrs) || 0);
+          }, 0);
+      const otPay = Math.round(hourly * otHours * otMultiplier);
 
       const basicPct = company.basicPct || 20;
       const earnedBasic = Math.round(fixedGross * (basicPct / 100) * prorateFactor);
@@ -4196,6 +4285,45 @@ app.post("/api/companies/mutate", async (req, res) => {
       }
     }
 
+    // Preserve immutable creation sequence/timestamp on employee updates & auto-stamp on new creations
+    if (table === "employees" && item.tenantId && item.id) {
+      try {
+        const existingEmpRes = await ddb.send(new GetCommand({
+          TableName: COMPANY_TABLES.employees,
+          Key: { tenantId: item.tenantId, id: item.id },
+        }));
+        const existingEmp = existingEmpRes?.Item || null;
+        if (existingEmp) {
+          itemToSave = {
+            ...itemToSave,
+            createdAt: existingEmp.createdAt || itemToSave.createdAt,
+            createdSeq: existingEmp.createdSeq ?? itemToSave.createdSeq,
+            updatedAt: itemToSave.updatedAt || new Date().toISOString(),
+          };
+        } else {
+          let nextSeq = typeof itemToSave.createdSeq === "number" && Number.isFinite(itemToSave.createdSeq)
+            ? itemToSave.createdSeq
+            : null;
+          if (nextSeq === null) {
+            const tenantEmps = await getTenantItems(COMPANY_TABLES.employees, item.tenantId);
+            nextSeq = tenantEmps.reduce(
+              (max, x) => Math.max(max, typeof x.createdSeq === "number" && Number.isFinite(x.createdSeq) ? x.createdSeq : 0),
+              0
+            ) + 1;
+          }
+          const createdNow = itemToSave.createdAt || new Date().toISOString();
+          itemToSave = {
+            ...itemToSave,
+            createdAt: createdNow,
+            createdSeq: nextSeq,
+            updatedAt: itemToSave.updatedAt || createdNow,
+          };
+        }
+      } catch (seqErr) {
+        console.warn("[Mutate employees] Sequence preservation warning:", seqErr.message);
+      }
+    }
+
     await ddb.send(new PutCommand({ TableName: tableName, Item: itemToSave }));
 
     // If leave record was mutated to 'Approved', deduct leave balance from employee
@@ -5281,15 +5409,23 @@ function mergePunchTimesBackend(...records) {
   // Calculate duration and OT
   let hoursWorked = 0;
   let otHours = 0;
-  const standardHours = Number(preCompCfg.workingHoursPerDay || 9) || 9;
+  const empShiftBio = (preCompCfg.shifts || []).find((s) => s.id === emp?.shiftId) || preCompCfg.shifts?.[0];
+  const standardHours = Number(empShiftBio?.workingHours ?? preCompCfg.workingHoursPerDay ?? 8) || 8;
   if (checkIn && checkOut) {
     const inM = parseTimeStrToMinutes(checkIn);
     const outM = parseTimeStrToMinutes(checkOut);
     if (inM !== null && outM !== null) {
+      const sStartM = parseTimeStrToMinutes(empShiftBio?.start);
+      const sEndM = parseTimeStrToMinutes(empShiftBio?.end);
+      const isOvernightBio = sStartM !== null && sEndM !== null && sEndM < sStartM;
       let diffM = outM - inM;
-      if (diffM < 0) diffM += 24 * 60;
-      hoursWorked = Math.round((diffM / 60) * 10) / 10;
-      otHours = hoursWorked > standardHours ? Math.round((hoursWorked - standardHours) * 10) / 10 : 0;
+      if (diffM < 0) {
+        diffM = (isOvernightBio || diffM < -60) ? diffM + 24 * 60 : 0;
+      }
+      if (diffM > 0) {
+        hoursWorked = Math.round((diffM / 60) * 10) / 10;
+        otHours = hoursWorked > standardHours ? Math.round((hoursWorked - standardHours) * 10) / 10 : 0;
+      }
     }
   }
 
