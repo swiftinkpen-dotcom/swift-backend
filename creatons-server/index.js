@@ -80,7 +80,9 @@ export function createApp(env) {
     !activeEnv.CREATONS_MODE || ['production', 'demo'].includes(activeEnv.CREATONS_MODE),
     'Set CREATONS_MODE to production or demo.',
   )
-  const demo = activeEnv.CREATONS_MODE !== 'production' && activeEnv.NODE_ENV !== 'production'
+  const demo = activeEnv.CREATONS_MODE
+    ? activeEnv.CREATONS_MODE === 'demo'
+    : activeEnv.NODE_ENV !== 'production'
   const store = openStore(activeEnv.CREATONS_DB || './data/' + (demo ? 'demo' : 'live') + '.sqlite')
   try {
     initialize(store, demo, activeEnv)

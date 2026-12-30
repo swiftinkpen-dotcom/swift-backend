@@ -11748,6 +11748,9 @@ async function startServer() {
     const creatonsApp = createCreatonsApp({
       ...process.env,
       PORT: String(PORT),
+      CREATONS_MODE: process.env.CREATONS_MODE || "demo",
+      ADMIN_EMAIL: process.env.ADMIN_EMAIL || process.env.SUPER_ADMIN_EMAIL || "superadmin@creatons.in",
+      ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || process.env.SUPER_ADMIN_PASSWORD || "Creatons@2027",
       SWIFT_BACKEND_URL: process.env.SWIFT_BACKEND_URL || `http://127.0.0.1:${PORT}`,
       CREATONS_DB: process.env.CREATONS_DB || path.join(__dirname, "data", "creatons-portal.sqlite"),
       CREATONS_EMBEDDED: "1",
