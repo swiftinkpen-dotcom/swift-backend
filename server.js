@@ -11743,6 +11743,22 @@ Be concise, professional, insightful, and helpful. Format your response cleanly.
 
 // App Startup Initializer
 async function startServer() {
+  try {
+    const { createApp: createCreatonsApp } = await import("./creatons-server/index.js");
+    const creatonsApp = createCreatonsApp({
+      ...process.env,
+      PORT: String(PORT),
+      SWIFT_BACKEND_URL: process.env.SWIFT_BACKEND_URL || `http://127.0.0.1:${PORT}`,
+      CREATONS_DB: process.env.CREATONS_DB || path.join(__dirname, "data", "creatons-portal.sqlite"),
+      CREATONS_EMBEDDED: "1",
+      CREATONS_ALLOW_VERCEL: "1",
+    });
+    app.use("/creatons", creatonsApp);
+    console.log("[Creatons] Super Admin portal API mounted at /creatons/api");
+  } catch (creatonsErr) {
+    console.error("[Creatons] Failed to mount /creatons API:", creatonsErr?.message || creatonsErr);
+  }
+
   const server = app.listen(PORT, () => {
     console.log(`[Server] Super Admin backend API running at http://localhost:${PORT}`);
   });
