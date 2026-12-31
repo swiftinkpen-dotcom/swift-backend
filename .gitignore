@@ -27,6 +27,10 @@ dist-ssr
 .nitro
 *.local
 
+# Embedded Creatons SQLite DB
+data/creatons*.sqlite*
+*.sqlite*
+
 # Wrangler / Cloudflare
 .wrangler/
 .dev.vars

@@ -6834,6 +6834,67 @@ app.put("/api/tenants/:id", async (req, res) => {
   }
 });
 
+// Super Admin Login Route (for Creatons Super Admin Console)
+app.post(["/api/super-admin/login", "/api/auth/super-admin/login"], async (req, res) => {
+  try {
+    const emailInput = String(req.body?.email || req.body?.username || "").trim().toLowerCase();
+    const passwordInput = String(req.body?.password || "");
+    if (!emailInput || !passwordInput) {
+      return res.status(400).json({ success: false, error: "Email and password are required." });
+    }
+
+    const expectedEmail = String(process.env.SUPER_ADMIN_EMAIL || "superadmin@creatons.in").trim().toLowerCase();
+    const expectedPassword = String(process.env.SUPER_ADMIN_PASSWORD || "Creatons@2027");
+
+    if (emailInput !== expectedEmail || passwordInput !== expectedPassword) {
+      return res.status(401).json({ success: false, error: "Email or password is incorrect." });
+    }
+
+    const superUser = {
+      id: "super-admin",
+      name: String(process.env.SUPER_ADMIN_NAME || "Super Admin"),
+      email: expectedEmail,
+      role: "Super Admin",
+      permissions: {},
+      status: "Active",
+      lastLogin: new Date().toISOString(),
+    };
+
+    const clientIp = String(req.headers["x-forwarded-for"] || req.headers["x-real-ip"] || req.ip || req.socket?.remoteAddress || "").split(",")[0].trim().replace(/^::ffff:/i, "");
+    const userAgent = String(req.headers["user-agent"] || "");
+    const telemetry = req.body?.telemetry || req.body?.clientMeta || {};
+
+    try {
+      await ddb.send(new PutCommand({
+        TableName: TABLES.audit,
+        Item: {
+          id: `aud-login-${Date.now()}`,
+          ts: new Date().toISOString(),
+          actor: superUser.name,
+          email: expectedEmail,
+          title: "Super Admin signed in",
+          message: `${expectedEmail} authenticated via Creatons Super Admin portal`,
+          source: "creatons-super-admin",
+          ip: telemetry.ip || clientIp || "Unknown",
+          location: telemetry.location || "Unknown",
+          mac: telemetry.mac || "Browser-restricted",
+          browser: telemetry.browser || userAgent.slice(0, 80),
+          os: telemetry.os || telemetry.platform || "",
+          timezone: telemetry.timezone || "Asia/Kolkata",
+          userAgent,
+        },
+      }));
+    } catch (auditErr) {
+      console.warn("[SuperAdminLogin] Audit log warning:", auditErr.message);
+    }
+
+    return res.json({ success: true, user: superUser });
+  } catch (error) {
+    console.error("[SuperAdminLogin] Error:", error);
+    return res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 app.post("/api/companies/login", async (req, res) => {
   try {
     const identifier = String(req.body.empCode || req.body.email || "").trim();
@@ -11682,6 +11743,25 @@ Be concise, professional, insightful, and helpful. Format your response cleanly.
 
 // App Startup Initializer
 async function startServer() {
+  try {
+    const { createApp: createCreatonsApp } = await import("./creatons-server/index.js");
+    const creatonsApp = createCreatonsApp({
+      ...process.env,
+      PORT: String(PORT),
+      CREATONS_MODE: process.env.CREATONS_MODE || "demo",
+      ADMIN_EMAIL: process.env.ADMIN_EMAIL || process.env.SUPER_ADMIN_EMAIL || "superadmin@creatons.in",
+      ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || process.env.SUPER_ADMIN_PASSWORD || "Creatons@2027",
+      SWIFT_BACKEND_URL: process.env.SWIFT_BACKEND_URL || `http://127.0.0.1:${PORT}`,
+      CREATONS_DB: process.env.CREATONS_DB || path.join(__dirname, "data", "creatons-portal.sqlite"),
+      CREATONS_EMBEDDED: "1",
+      CREATONS_ALLOW_VERCEL: "1",
+    });
+    app.use("/creatons", creatonsApp);
+    console.log("[Creatons] Super Admin portal API mounted at /creatons/api");
+  } catch (creatonsErr) {
+    console.error("[Creatons] Failed to mount /creatons API:", creatonsErr?.message || creatonsErr);
+  }
+
   const server = app.listen(PORT, () => {
     console.log(`[Server] Super Admin backend API running at http://localhost:${PORT}`);
   });
